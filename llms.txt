@@ -13,7 +13,7 @@
 - [griot.tools](_autosummary/griot.tools.html.md): The SSOT verbs — plain functions, JSON-able in, JSON-able out.
 - [griot.writers](_autosummary/griot.writers.html.md): Writers — reusable, parametrized authors of spoken commentary.
 - [For AI agents](ai-agents.html.md): griot ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 05:16 UTC from commit 3e10f8a on branch main, for griot 0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 07:46 UTC from commit 72ea27e on branch main, for griot 0...
 
 ## Optional
 

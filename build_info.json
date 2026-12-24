@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T05:16:15Z",
+  "built_at": "2026-12-24T07:46:01Z",
   "package": {
     "name": "griot",
     "version": "0.0.7",
@@ -9,24 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "3e10f8a3a6fa151c6c522d609bfcb16722b78f80",
-    "short_commit": "3e10f8a",
+    "commit": "72ea27e28f1040388784b5736cc1072df17bdc9d",
+    "short_commit": "72ea27e",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/griot",
-    "commit_url": "https://github.com/thorwhalen/griot/commit/3e10f8a3a6fa151c6c522d609bfcb16722b78f80",
+    "commit_url": "https://github.com/thorwhalen/griot/commit/72ea27e28f1040388784b5736cc1072df17bdc9d",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/griot",
-    "sha": "b7d88d17970124856664ebf95a50ac3f230113af",
+    "sha": "72ea27e28f1040388784b5736cc1072df17bdc9d",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51515892548",
-    "run_url": "https://github.com/thorwhalen/griot/actions/runs/51515892548",
+    "run_id": "51538610919",
+    "run_url": "https://github.com/thorwhalen/griot/actions/runs/51538610919",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.7",
-    "relation": "same",
+    "latest": "0.0.8",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/griot && cd griot\ngit checkout 3e10f8a3a6fa151c6c522d609bfcb16722b78f80\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/griot && cd griot\ngit checkout 72ea27e28f1040388784b5736cc1072df17bdc9d\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install griot` gives newer code than these docs describe."
+    ]
   }
 }
