@@ -267,7 +267,21 @@ def test_the_artists_words_do_not_excuse_other_words():
             ["America", "America (1968 Simon & Garfunkel song)"],
             "America (1968 Simon & Garfunkel song)",
         ),
-        # an album is not the song
+        # a longer title is another song of the artist's
+        ("Rain", "Lady Gaga", ["Rain on Me (Lady Gaga and Ariana Grande song)"], None),
+        (
+            "Revolution",
+            "The Beatles",
+            ["Revolution 9 (Beatles song)", "Revolution (song)"],
+            "Revolution (song)",
+        ),
+        # an album is not the song, nor the song the album
+        (
+            "Lover album",
+            "Taylor Swift",
+            ["Lover (album)", "Lover (Taylor Swift song)"],
+            "Lover (album)",
+        ),
         (
             "Hey Jude",
             "The Beatles",

@@ -77,6 +77,12 @@ def _bare(title: str) -> str:
     return " ".join(re.sub(r'["\u201c\u201d]', " ", _fold(title)).split())
 
 
+def _title_words(title: str) -> list[str]:
+    """The words of a song's title in order, less "the", "song" and "single"."""
+    words = re.findall(r"[a-z0-9]+", _fold(title).replace("'", ""))
+    return [w for w in words if w not in _SONG_KINDS | {"the"}]
+
+
 def _without_artist_note(title: str, artist: str | None) -> str | None:
     """``title`` less a final "(Simon & Garfunkel song)" that names the artist.
 
@@ -119,8 +125,8 @@ def best_hit(
     best, best_score = None, 0.0
     for rank, r in enumerate(results):
         without_note = _without_artist_note(r["title"], artist)
-        if without_note and not wanted <= content_words(without_note):
-            without_note = None  # another work by the artist
+        if without_note and _title_words(without_note) != _title_words(work):
+            without_note = None  # another song by the artist, or its album was meant
         title = without_note or r["title"]
         tw = content_words(title)
         if not tw & wanted:
