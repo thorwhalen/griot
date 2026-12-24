@@ -228,3 +228,73 @@ def test_picture_hints_follow_their_beats_when_an_earlier_beat_is_dropped(dossie
     assert by_index[1].query == "q2" and by_index[0].query == "q0"
     assert all(0 <= h.beat_index < 5 for h in draft.picture_hints)
     assert any("names no kept beat" in d for d in draft.dropped)
+
+
+def _replies(*texts, prompts=None):
+    """A ``complete`` that serves ``texts`` in turn, a cent each."""
+    left = list(texts)
+
+    def complete(plan):
+        if prompts is not None:
+            prompts.append(plan.calls[0].arguments["prompt"])
+        return left.pop(0), 0.01
+
+    return complete
+
+
+TRUNCATED = '{"title": "Two silences", "beats": [{"type": "narr'
+
+
+@pytest.mark.parametrize("bad", [TRUNCATED, "Sure! Here is the script.", '{"a": 1}'])
+def test_an_unreadable_reply_uses_the_revision(dossier, bad):
+    w, prompts = griot.get_writer("song"), []
+    complete = _replies(bad, good_reply(dossier), prompts=prompts)
+    draft = griot.write(w, dossier, minutes=3, complete=complete)
+    assert draft.ok and draft.revisions == 1 and len(draft.script.beats) == 5
+    assert "REVISION" in prompts[1] and "[json]" in prompts[1]
+    assert draft.cost_usd_actual == pytest.approx(0.02)
+
+
+def test_replies_that_stay_unreadable_come_back_as_a_failed_draft(dossier):
+    w = griot.get_writer("song")
+    complete = _replies(*[TRUNCATED] * (1 + w.max_revisions))
+    draft = griot.write(w, dossier, minutes=3, complete=complete)
+    assert not draft.ok and draft.revisions == w.max_revisions
+    assert [f.gate for f in draft.report.findings] == ["json"]
+    assert draft.raw["unreadable_reply"] == TRUNCATED
+    assert draft.cost_usd_actual == pytest.approx(0.01 * (1 + w.max_revisions))
+    payload = json.loads(json.dumps(draft.to_dict()))
+    assert payload["ok"] is False and payload["script"]["beats"] == []
+
+
+@pytest.mark.parametrize(
+    "status, cached, asked",
+    [
+        ("hit", TRUNCATED, [False, True]),  # a bad reply in the cache is replaced
+        ("hit", None, [False]),  # a good one is served
+        ("miss", TRUNCATED, [False]),  # just paid for: the revision deals with it
+    ],
+)
+def test_a_cached_unreadable_reply_is_asked_for_again(
+    dossier, monkeypatch, tmp_path, status, cached, asked
+):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from griot import writers
+
+    good, seen = good_reply(dossier), []
+
+    def execute(plan, *, use_cache, refresh, halt_on_failure):
+        seen.append(refresh)
+        path = tmp_path / "reply.json"
+        path.write_text(good if refresh or cached is None else cached)
+        art = SimpleNamespace(path=str(path), cost_usd=None)
+        return SimpleNamespace(produced=[art], artifacts_or_raise=lambda: [art])
+
+    monkeypatch.setattr(writers, "execute_plan_isolated", execute)
+    plan = plan_write(griot.get_writer("song"), dossier, minutes=3)
+    call = replace(plan.calls[0], cache_status=status)
+    reply, _ = writers._complete_via_falaw(replace(plan, calls=(call,)))
+    assert seen == asked
+    assert reply == (good if asked[-1] or cached is None else cached)

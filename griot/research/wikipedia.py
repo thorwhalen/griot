@@ -58,6 +58,10 @@ def split_topic(topic: str) -> tuple[str, str | None]:
     return topic.strip().strip('"'), None
 
 
+def _one_space(title: str) -> str:
+    return re.sub(r"\s+", " ", title.lower()).strip()
+
+
 def best_hit(
     results: list[dict], work: str, *, artist: str | None = None
 ) -> dict | None:
@@ -65,13 +69,21 @@ def best_hit(
 
     Score = precision (share of the title's content words found in the work)
     + recall (share of the work's words found in the title) + 1 for an exact
-    title match + 0.25 when the artist's name appears in the title (a "(Simon
-    & Garfunkel song)" disambiguator) + a small bonus for search rank, so a
-    near-tie goes to Wikipedia's own ordering.
+    title match + 0.25 when the artist's name appears in the title + a small
+    bonus for search rank, so a near-tie goes to Wikipedia's own ordering.
+
+    The artist's own words in a title are no mismatch, and a "(Simon & Garfunkel
+    song)" disambiguator that names the artist leaves the title exact:
+
+    >>> pages = [{"title": "Hello"}, {"title": "Hello (Lionel Richie song)"}]
+    >>> best_hit(pages, "Hello", artist="Lionel Richie")["title"]
+    'Hello (Lionel Richie song)'
     """
     wanted = content_words(work)
     if not wanted:
         return None
+    artist_words = content_words(artist or "")
+    exact_title = _one_space(work)
     # A named work (an artist was given) must match nearly whole: "Actually
     # Sweet" must not resolve to "Actually Romantic". A loose topic may.
     min_fit = 1.5 if artist else 0.6
@@ -81,13 +93,18 @@ def best_hit(
         tw = content_words(title)
         if not tw & wanted:
             continue
+        names_artist = bool(artist_words & tw)
+        tw -= artist_words - wanted
         fit = len(tw & wanted) / len(tw) + len(tw & wanted) / len(wanted)
         if fit < min_fit:
             continue
         score = fit + 0.3 / (rank + 1)
-        if re.sub(r"\s+", " ", title.lower()) == re.sub(r"\s+", " ", work.lower()):
+        plain = _one_space(title)
+        if names_artist and plain != exact_title:
+            plain = re.sub(r"\s*\([^()]*\)$", "", plain)
+        if plain == exact_title:
             score += 1.0
-        if artist and content_words(artist) & content_words(title):
+        if names_artist:
             score += 0.25
         if score > best_score:
             best, best_score = r, score

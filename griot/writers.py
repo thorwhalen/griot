@@ -36,7 +36,7 @@ from braidio.formats import FORMATS
 from falaw import Plan, execute_plan_isolated, plan_llm_complete
 
 from .dossier import Dossier
-from .gates import DraftFacts, GateReport, run_gates
+from .gates import DraftFacts, Finding, GateReport, run_gates
 from .style import checklist, voice_card, voice_guide_rules
 
 __all__ = [
@@ -466,12 +466,42 @@ def quote(
 
 
 def _complete_via_falaw(plan: Plan, *, use_cache: bool = True) -> tuple[str, float]:
-    report = execute_plan_isolated(plan, use_cache=use_cache, halt_on_failure=True)
-    report.artifacts_or_raise()
-    art = list(report.produced)[0]
-    if not art.path:
-        raise RuntimeError("the LLM artifact has no path to read")
-    return Path(art.path).read_text(encoding="utf-8"), float(art.cost_usd or 0.0)
+    """Run the plan's one call; ask again when the cache holds a reply nobody can read.
+
+    Asking again replaces the cached reply, so a retry is not stuck with it. It
+    stays within the quote, which counts every call as paid.
+    """
+
+    def run(*, refresh: bool = False) -> tuple[str, float]:
+        report = execute_plan_isolated(
+            plan, use_cache=use_cache, refresh=refresh, halt_on_failure=True
+        )
+        report.artifacts_or_raise()
+        art = list(report.produced)[0]
+        if not art.path:
+            raise RuntimeError("the LLM artifact has no path to read")
+        return Path(art.path).read_text(encoding="utf-8"), float(art.cost_usd or 0.0)
+
+    reply, cost = run()
+    if use_cache and plan.calls[0].cache_status == "hit":
+        try:
+            _parse_reply(reply)
+        except ValueError:
+            return run(refresh=True)
+    return reply, cost
+
+
+def _parse_reply(reply: str) -> dict[str, Any]:
+    """The JSON object of a writer's reply. Raises ``ValueError`` when it is none."""
+    try:
+        obj = json.loads(_fence_strip(reply))
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"the writer's reply was not valid JSON ({e}); first 200 chars: {reply[:200]!r}"
+        ) from e
+    if not isinstance(obj, dict) or not isinstance(obj.get("beats"), list):
+        raise ValueError("the writer's reply is not an object with a 'beats' list")
+    return obj
 
 
 def draft_from_reply(
@@ -484,14 +514,7 @@ def draft_from_reply(
     cost_usd_actual: float = 0.0,
 ) -> Draft:
     """Parse the model's JSON into a gated :class:`Draft`. Raises ``ValueError`` on malformed JSON."""
-    try:
-        obj = json.loads(_fence_strip(reply))
-    except json.JSONDecodeError as e:
-        raise ValueError(
-            f"the writer's reply was not valid JSON ({e}); first 200 chars: {reply[:200]!r}"
-        ) from e
-    if not isinstance(obj, dict) or not isinstance(obj.get("beats"), list):
-        raise ValueError("the writer's reply is not an object with a 'beats' list")
+    obj = _parse_reply(reply)
 
     beats: list[Any] = []
     dropped: list[str] = []
@@ -591,6 +614,28 @@ def draft_from_reply(
     )
 
 
+def _unreadable_draft(
+    reply: str, error: ValueError, writer: Writer, dossier: Dossier, *, minutes: float
+) -> Draft:
+    """The failed draft of a reply that is no script: no beats, one finding, the reply in ``raw``."""
+    finding = Finding(
+        "json",
+        f"{error}. Answer with the one JSON object and nothing else, complete to its last brace",
+    )
+    return Draft(
+        script=braidio.Script(
+            title=dossier.subject or dossier.topic, id_slug="film", beats=[]
+        ),
+        picture_hints=(),
+        report=GateReport(findings=(finding,)),
+        dossier=dossier,
+        writer=writer.name,
+        model=writer.model,
+        minutes=minutes,
+        raw={"unreadable_reply": reply},
+    )
+
+
 def write(
     writer: Writer | str,
     dossier: Dossier,
@@ -600,7 +645,12 @@ def write(
     complete: Complete | None = None,
     use_cache: bool = True,
 ) -> Draft:
-    """Research → this. Write, gate, revise at most ``max_revisions`` times, return the draft with its report."""
+    """Research → this. Write, gate, revise at most ``max_revisions`` times, return the draft with its report.
+
+    A reply that is not the JSON object asked for is a finding like any other: it
+    uses a revision, and if the last reply is one, the draft comes back without
+    beats, its report saying so and the reply kept in ``raw``.
+    """
     w = get_writer(writer)
     minutes = w.default_minutes if minutes is None else minutes
     run: Complete = (
@@ -609,10 +659,17 @@ def write(
         else (lambda p: _complete_via_falaw(p, use_cache=use_cache))
     )
     spent = 0.0
+
+    def gated(reply: str) -> Draft:
+        try:
+            return draft_from_reply(reply, w, dossier, minutes=minutes)
+        except ValueError as e:
+            return _unreadable_draft(reply, e, w, dossier, minutes=minutes)
+
     plan = plan_write(w, dossier, minutes=minutes, angle=angle)
     reply, cost = run(plan)
     spent += cost
-    draft = draft_from_reply(reply, w, dossier, minutes=minutes, cost_usd_actual=spent)
+    draft = gated(reply)
     for n in range(1, w.max_revisions + 1):
         if draft.ok:
             break
@@ -626,7 +683,5 @@ def write(
         )
         reply, cost = run(plan)
         spent += cost
-        draft = draft_from_reply(
-            reply, w, dossier, minutes=minutes, revisions=n, cost_usd_actual=spent
-        )
+        draft = replace(gated(reply), revisions=n)
     return replace(draft, cost_usd_actual=spent)

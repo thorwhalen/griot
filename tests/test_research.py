@@ -199,3 +199,23 @@ def test_merge_keeps_first_scalars_and_concatenates_sequences():
         "u2",
     ]
     assert griot.Dossier.from_dict(m.to_dict()) == m
+
+
+def _best(work, artist, *titles):
+    hit = best_hit([{"title": t} for t in titles], work, artist=artist)
+    return hit and hit["title"]
+
+
+def test_a_page_named_for_the_work_and_its_artist_is_the_work():
+    song = "Hello (Lionel Richie song)"
+    assert _best("Hello", "Lionel Richie", song) == song
+    # ... also when the bare word has a page of its own, or another artist's
+    assert _best("Hello", "Lionel Richie", "Hello", song) == song
+    assert _best("Hello", "Lionel Richie", "Hello (Adele song)", song) == song
+
+
+def test_the_artists_words_do_not_excuse_other_words():
+    assert _best("Hello", "Lionel Richie", "Lionel Richie") is None
+    assert _best("Hello", "Lionel Richie", "Lionel Richie Hello Goodbye Tour") is None
+    # a work named after its artist keeps its words
+    assert _best("Weezer", "Weezer", "Weezer discography", "Weezer") == "Weezer"
