@@ -268,6 +268,33 @@ def test_replies_that_stay_unreadable_come_back_as_a_failed_draft(dossier):
     assert payload["unreadable_reply"] == TRUNCATED
 
 
+@pytest.mark.parametrize("echo", [None, 3, "text"])
+def test_a_reply_that_echoes_the_unreadable_key_is_a_script(dossier, echo):
+    from dataclasses import replace
+
+    w, prompts = replace(griot.get_writer("song"), max_revisions=2), []
+    leaky = json.loads(good_reply(dossier, lyric_leak=True))
+    echoing = json.dumps({**leaky, "unreadable_reply": echo})
+    complete = _replies(TRUNCATED, echoing, good_reply(dossier), prompts=prompts)
+    draft = griot.write(w, dossier, minutes=3, complete=complete)
+    assert draft.ok and draft.revisions == 2
+    assert leaky["beats"][0]["text"][:20] in prompts[2]  # the draft to revise
+    draft = griot.draft_from_reply(echoing, w, dossier, minutes=3)
+    assert "unreadable_reply" not in draft.to_dict()
+
+
+def test_a_gate_that_breaks_is_not_the_replys_fault(dossier, monkeypatch):
+    from griot import writers
+
+    def broken(*args, **kwargs):
+        raise ValueError("my gate has a bug")
+
+    monkeypatch.setattr(writers, "run_gates", broken)
+    with pytest.raises(ValueError, match="my gate has a bug"):
+        complete = _replies(good_reply(dossier))
+        griot.write("song", dossier, minutes=3, complete=complete)
+
+
 @pytest.fixture
 def paid(monkeypatch, tmp_path):
     """The real falaw cache in a scratch folder, over a fake fal.

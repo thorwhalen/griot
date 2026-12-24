@@ -244,6 +244,42 @@ def test_the_artists_words_do_not_excuse_other_words():
         ("Actually Sweet", "Taylor Swift", ["Sweet (Taylor Swift song)"], None),
         ("Sweet Swift", "Taylor Swift", ["Taylor Swift"], None),
         ("Angel", "The Band", ["Angel (band)", "Angel (song)"], "Angel (song)"),
+        # nor is a longer name that holds the artist's
+        ("Try", "Nelly", ["Try (Nelly Furtado song)"], None),
+        (
+            "Forever",
+            "Drake",
+            ["Forever (song)", "Forever (Nick Drake song)"],
+            "Forever (song)",
+        ),
+        ("Angel", "Queen", ["Angel (Queen Latifah song)"], None),
+        ("Angel", "The Band", ["Angel (Dave Matthews Band song)"], None),
+        # one of several artists, a year, a name with an "and" in it
+        (
+            "Dilemma",
+            "Nelly",
+            ["Dilemma", "Dilemma (Nelly and Kelly Rowland song)"],
+            "Dilemma (Nelly and Kelly Rowland song)",
+        ),
+        (
+            "America",
+            "Simon & Garfunkel",
+            ["America", "America (1968 Simon & Garfunkel song)"],
+            "America (1968 Simon & Garfunkel song)",
+        ),
+        # an album is not the song
+        (
+            "Hey Jude",
+            "The Beatles",
+            ["Hey Jude", "Hey Jude (Beatles album)"],
+            "Hey Jude",
+        ),
+        (
+            "Yesterday",
+            "The Beatles",
+            ["Yesterday (song)", "Yesterday (Beatles album)"],
+            "Yesterday (song)",
+        ),
         # the last of six results, quotes and accents
         (
             "Hello",

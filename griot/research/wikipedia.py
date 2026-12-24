@@ -41,10 +41,8 @@ _STOP = {
 }
 
 
-_WORK_KINDS = set(
-    "song single ep album film book novel play musical opera poem".split()
-)
-"""What a page about a work is called in its title's parenthesis."""
+_SONG_KINDS = {"song", "single"}
+"""What the page of a song is called in its title's parenthesis."""
 
 _RANK_BONUS = 0.3
 """What the first search result gains; the second gains half of it, and so on."""
@@ -80,16 +78,19 @@ def _bare(title: str) -> str:
 
 
 def _without_artist_note(title: str, artist: str | None) -> str | None:
-    """``title`` less a final "(Simon & Garfunkel song)" that names the whole artist.
+    """``title`` less a final "(Simon & Garfunkel song)" that names the artist.
 
-    ``None`` when it has no such note. The note must name a kind of work: "(band)" is
-    no work by The Band.
+    ``None`` when it has no such note. Nobody else's name will do ("Queen" is not in
+    "(Queen Latifah song)"), but the artist may be one of several. Other kinds of page
+    ("(Beatles album)", "(band)") are not the song.
     """
     m = re.match(r"^(.*\S)\s*\(([^()]*)\)$", title)
     names = content_words(artist or "")
-    if not m or not names or not names <= content_words(m[2]):
+    if not m or not names or not _SONG_KINDS & set(_fold(m[2]).split()):
         return None
-    return m[1] if _WORK_KINDS & set(_fold(m[2]).split()) else None
+    note = re.sub(rf"\b(?:{'|'.join(_SONG_KINDS)}|\d{{4}})\b", " ", _fold(m[2]))
+    parts = re.split(r",|&|\b(?:and|feat|featuring|with)\b", note)
+    return m[1] if names in map(content_words, [note, *parts]) else None
 
 
 def best_hit(

@@ -156,6 +156,7 @@ class Draft:
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-able; the script in braidio's JSON shape (a ``type`` per beat)."""
+        unreadable = _unreadable_reply(self)
         return {
             "writer": self.writer,
             "model": self.model,
@@ -171,7 +172,7 @@ class Draft:
             "sources_used": list(self.sources_used),
             "dropped": list(self.dropped),
             # what was paid for, when it could not be read
-            **{k: v for k, v in self.raw.items() if k == _UNREADABLE},
+            **({_UNREADABLE: unreadable} if unreadable is not None else {}),
         }
 
 
@@ -661,6 +662,14 @@ def draft_from_reply(
     )
 
 
+def _unreadable_reply(draft: Draft) -> str | None:
+    """The reply of a draft made by :func:`_unreadable_draft`; ``None`` for any other.
+
+    A reply that could be read has its beats in ``raw``, whatever else the model put there.
+    """
+    return None if "beats" in draft.raw else draft.raw.get(_UNREADABLE)
+
+
 def _unreadable_draft(
     reply: str, error: ValueError, writer: Writer, dossier: Dossier, *, minutes: float
 ) -> Draft:
@@ -713,9 +722,10 @@ def write(
 
     def gated(reply: str) -> Draft:
         try:
-            return draft_from_reply(reply, w, dossier, minutes=minutes)
+            _parse_reply(reply)
         except ValueError as e:
             return _unreadable_draft(reply, e, w, dossier, minutes=minutes)
+        return draft_from_reply(reply, w, dossier, minutes=minutes)
 
     plan = plan_write(w, dossier, minutes=minutes, angle=angle)
     reply, cost = run(plan, 0)
@@ -724,9 +734,9 @@ def write(
     for n in range(1, w.max_revisions + 1):
         if draft.ok:
             break
-        previous = draft.raw
-        if _UNREADABLE in previous:
-            previous = {_UNREADABLE: previous[_UNREADABLE][:UNREADABLE_CHARS_SENT_BACK]}
+        previous, unreadable = draft.raw, _unreadable_reply(draft)
+        if unreadable is not None:
+            previous = {_UNREADABLE: unreadable[:UNREADABLE_CHARS_SENT_BACK]}
         plan = plan_write(
             w,
             dossier,
