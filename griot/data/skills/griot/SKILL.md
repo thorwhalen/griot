@@ -68,11 +68,11 @@ A researcher that fails (a 403, a timeout) is recorded under `missing`; the othe
 
 ## The gates, and what to do when a draft fails
 
-`draft.report.findings` names each failure in words the writer acts on, and `write` sends them back for one bounded revision by default (`Writer.max_revisions`). A draft that still fails is **returned with its report**, `draft.ok == False`. Read it: `platitudes` (braidio's tic audit), `expressiveness` (tag density band), `lyric_leak` (a whole lyric line verbatim), `length` (±30% of the budget the price was quoted on), `shape` (≥3 beats, a picture hint per beat). Voicing an `ok == False` draft is a choice, not an accident.
+`draft.report.findings` names each failure in words the writer acts on, and `write` sends them back for one bounded revision by default (`Writer.max_revisions`). A draft that still fails is **returned with its report**, `draft.ok == False`. Read it: `platitudes` (braidio's tic audit), `expressiveness` (tag density band), `lyric_leak` (a whole lyric line verbatim), `length` (±30% of the budget the price was quoted on), `shape` (≥3 beats, a picture hint per beat), `json` (the reply was not the JSON object asked for: the draft has no beats, and `draft.raw["unreadable_reply"]` holds what came back). Voicing an `ok == False` draft is a choice, not an accident.
 
 ## Cost
 
-`quote()` composes the same falaw plan `write()` would run, so `llm_usd` is the plan's own ceiling × (1 + revisions), and `tts_usd` is braidio's TTS rate on the word budget. An unpriced model gives `llm_unknown=True` and `has_unknown_costs=True` — **unknown is never zero**; gate on the flag. The LLM call is content-cached by falaw: the same writer, dossier and minutes never bill twice.
+`quote()` composes the same falaw plan `write()` would run, so `llm_usd` is the plan's own ceiling × (1 + revisions), and `tts_usd` is braidio's TTS rate on the word budget. An unpriced model gives `llm_unknown=True` and `has_unknown_costs=True` — **unknown is never zero**; gate on the flag. The LLM call is content-cached by falaw: the same writer, dossier and minutes never bill twice, unless the last reply could not be read: then that one call is asked for, and paid, again. `quote()` prices every call as paid, cached or not.
 
 ## Seams
 

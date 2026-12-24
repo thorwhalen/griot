@@ -29,7 +29,7 @@ authors = [
 # research fetchers. songsrc: the lean Genius/LRCLIB acquisition shared with Hamilton.
 dependencies = [
     "braidio",
-    "falaw[fal]",
+    "falaw[fal]>=0.0.91",
     "httpx",
     "beautifulsoup4",
     "songsrc",

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import griot
 from griot.research import research
 from griot.research.wikipedia import best_hit, split_topic
@@ -199,3 +201,119 @@ def test_merge_keeps_first_scalars_and_concatenates_sequences():
         "u2",
     ]
     assert griot.Dossier.from_dict(m.to_dict()) == m
+
+
+def _best(work, artist, *titles):
+    hit = best_hit([{"title": t} for t in titles], work, artist=artist)
+    return hit and hit["title"]
+
+
+def test_a_page_named_for_the_work_and_its_artist_is_the_work():
+    song = "Hello (Lionel Richie song)"
+    assert _best("Hello", "Lionel Richie", song) == song
+    # ... also when the bare word has a page of its own, or another artist's
+    assert _best("Hello", "Lionel Richie", "Hello", song) == song
+    assert _best("Hello", "Lionel Richie", "Hello (Adele song)", song) == song
+
+
+def test_the_artists_words_do_not_excuse_other_words():
+    assert _best("Hello", "Lionel Richie", "Lionel Richie") is None
+    assert _best("Hello", "Lionel Richie", "Lionel Richie Hello Goodbye Tour") is None
+    # a work named after its artist keeps its words
+    assert _best("Weezer", "Weezer", "Weezer discography", "Weezer") == "Weezer"
+
+
+@pytest.mark.parametrize(
+    "work, artist, titles, best",
+    [
+        # one word of the artist's name is not the artist
+        ("Forever", "Chris Cornell", ["Forever (Chris Brown song)"], None),
+        (
+            "Forever",
+            "Chris Cornell",
+            ["Forever (song)", "Forever (Chris Brown song)"],
+            "Forever (song)",
+        ),
+        # the artist's name outside a note is a part of the title
+        (
+            "Imagine",
+            "John Lennon",
+            ["Imagine: John Lennon", "Imagine (song)"],
+            "Imagine (song)",
+        ),
+        ("Actually Sweet", "Taylor Swift", ["Sweet (Taylor Swift song)"], None),
+        ("Sweet Swift", "Taylor Swift", ["Taylor Swift"], None),
+        ("Angel", "The Band", ["Angel (band)", "Angel (song)"], "Angel (song)"),
+        # nor is a longer name that holds the artist's
+        ("Try", "Nelly", ["Try (Nelly Furtado song)"], None),
+        (
+            "Forever",
+            "Drake",
+            ["Forever (song)", "Forever (Nick Drake song)"],
+            "Forever (song)",
+        ),
+        ("Angel", "Queen", ["Angel (Queen Latifah song)"], None),
+        ("Angel", "The Band", ["Angel (Dave Matthews Band song)"], None),
+        # one of several artists, a year, a name with an "and" in it
+        (
+            "Dilemma",
+            "Nelly",
+            ["Dilemma", "Dilemma (Nelly and Kelly Rowland song)"],
+            "Dilemma (Nelly and Kelly Rowland song)",
+        ),
+        (
+            "America",
+            "Simon & Garfunkel",
+            ["America", "America (1968 Simon & Garfunkel song)"],
+            "America (1968 Simon & Garfunkel song)",
+        ),
+        # a longer title is another song of the artist's
+        ("Rain", "Lady Gaga", ["Rain on Me (Lady Gaga and Ariana Grande song)"], None),
+        (
+            "Revolution",
+            "The Beatles",
+            ["Revolution 9 (Beatles song)", "Revolution (song)"],
+            "Revolution (song)",
+        ),
+        # an album is not the song, nor the song the album
+        (
+            "Lover album",
+            "Taylor Swift",
+            ["Lover (album)", "Lover (Taylor Swift song)"],
+            "Lover (album)",
+        ),
+        (
+            "Hey Jude",
+            "The Beatles",
+            ["Hey Jude", "Hey Jude (Beatles album)"],
+            "Hey Jude",
+        ),
+        (
+            "Yesterday",
+            "The Beatles",
+            ["Yesterday (song)", "Yesterday (Beatles album)"],
+            "Yesterday (song)",
+        ),
+        # the last of six results, quotes and accents
+        (
+            "Hello",
+            "Lionel Richie",
+            ["Hello", "A", "B", "C", "D", "Hello (Lionel Richie song)"],
+            "Hello (Lionel Richie song)",
+        ),
+        (
+            "Heroes",
+            "David Bowie",
+            ["Heroes", '"Heroes" (David Bowie song)'],
+            '"Heroes" (David Bowie song)',
+        ),
+        (
+            "Halo",
+            "Beyonce",
+            ["Halo", "Halo (Beyoncé song)"],
+            "Halo (Beyoncé song)",
+        ),
+    ],
+)
+def test_the_page_of_the_work_by_that_artist(work, artist, titles, best):
+    assert _best(work, artist, *titles) == best

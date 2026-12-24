@@ -9,6 +9,7 @@ dossier records the miss instead of a page about something else.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from ..dossier import Dossier, Fact, Source
 from . import Http, register_researcher
@@ -40,10 +41,23 @@ _STOP = {
 }
 
 
+_SONG_KINDS = {"song", "single"}
+"""What the page of a song is called in its title's parenthesis."""
+
+_RANK_BONUS = 0.3
+"""What the first search result gains; the second gains half of it, and so on."""
+
+
+def _fold(text: str) -> str:
+    """Lower case, without accents, a curly apostrophe made straight."""
+    text = unicodedata.normalize("NFKD", text.lower().replace("\u2019", "'"))
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
 def content_words(text: str) -> set[str]:
-    """Lower-cased alphanumeric words minus stopwords, plurals folded."""
+    """Lower-cased alphanumeric words minus stopwords and accents, plurals folded."""
     out = set()
-    for w in re.findall(r"[a-z0-9']+", text.lower()):
+    for w in re.findall(r"[a-z0-9']+", _fold(text)):
         if w in _STOP or len(w) < 2:
             continue
         out.add(w[:-1] if w.endswith("s") and len(w) > 3 else w)
@@ -58,6 +72,33 @@ def split_topic(topic: str) -> tuple[str, str | None]:
     return topic.strip().strip('"'), None
 
 
+def _bare(title: str) -> str:
+    """A title to compare: no case, accents, double quotes or repeated spaces."""
+    return " ".join(re.sub(r'["\u201c\u201d]', " ", _fold(title)).split())
+
+
+def _title_words(title: str) -> list[str]:
+    """The words of a song's title in order, less "the", "song" and "single"."""
+    words = re.findall(r"[a-z0-9]+", _fold(title).replace("'", ""))
+    return [w for w in words if w not in _SONG_KINDS | {"the"}]
+
+
+def _without_artist_note(title: str, artist: str | None) -> str | None:
+    """``title`` less a final "(Simon & Garfunkel song)" that names the artist.
+
+    ``None`` when it has no such note. Nobody else's name will do ("Queen" is not in
+    "(Queen Latifah song)"), but the artist may be one of several. Other kinds of page
+    ("(Beatles album)", "(band)") are not the song.
+    """
+    m = re.match(r"^(.*\S)\s*\(([^()]*)\)$", title)
+    names = content_words(artist or "")
+    if not m or not names or not _SONG_KINDS & set(_fold(m[2]).split()):
+        return None
+    note = re.sub(rf"\b(?:{'|'.join(_SONG_KINDS)}|\d{{4}})\b", " ", _fold(m[2]))
+    parts = re.split(r",|&|\b(?:and|feat|featuring|with)\b", note)
+    return m[1] if names in map(content_words, [note, *parts]) else None
+
+
 def best_hit(
     results: list[dict], work: str, *, artist: str | None = None
 ) -> dict | None:
@@ -65,9 +106,15 @@ def best_hit(
 
     Score = precision (share of the title's content words found in the work)
     + recall (share of the work's words found in the title) + 1 for an exact
-    title match + 0.25 when the artist's name appears in the title (a "(Simon
-    & Garfunkel song)" disambiguator) + a small bonus for search rank, so a
-    near-tie goes to Wikipedia's own ordering.
+    title match + 0.25 when the artist's name appears in the title + a small
+    bonus for search rank, so a near-tie goes to Wikipedia's own ordering.
+
+    A "(Lionel Richie song)" that names the artist is not judged as part of the
+    title, and outweighs the search rank:
+
+    >>> pages = [{"title": "Hello"}, {"title": "Hello (Lionel Richie song)"}]
+    >>> best_hit(pages, "Hello", artist="Lionel Richie")["title"]
+    'Hello (Lionel Richie song)'
     """
     wanted = content_words(work)
     if not wanted:
@@ -77,17 +124,22 @@ def best_hit(
     min_fit = 1.5 if artist else 0.6
     best, best_score = None, 0.0
     for rank, r in enumerate(results):
-        title = r["title"]
+        without_note = _without_artist_note(r["title"], artist)
+        if without_note and _title_words(without_note) != _title_words(work):
+            without_note = None  # another song by the artist, or its album was meant
+        title = without_note or r["title"]
         tw = content_words(title)
         if not tw & wanted:
             continue
         fit = len(tw & wanted) / len(tw) + len(tw & wanted) / len(wanted)
         if fit < min_fit:
             continue
-        score = fit + 0.3 / (rank + 1)
-        if re.sub(r"\s+", " ", title.lower()) == re.sub(r"\s+", " ", work.lower()):
+        score = fit + _RANK_BONUS / (rank + 1)
+        if _bare(title) == _bare(work):
             score += 1.0
-        if artist and content_words(artist) & content_words(title):
+        if without_note:
+            score += 2 * _RANK_BONUS
+        elif artist and content_words(artist) & tw:
             score += 0.25
         if score > best_score:
             best, best_score = r, score

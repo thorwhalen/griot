@@ -44,7 +44,7 @@ Every fact carries its source URL. What could not be found is recorded and the w
 
 ## Cost
 
-`quote()` composes the exact falaw plan `write()` runs, so the price is known before the call, an unpriced model reads as *unknown* rather than free, and the call is content-cached — the same inputs never bill twice.
+`quote()` composes the exact falaw plan `write()` runs, so the price is known before the call, an unpriced model reads as *unknown* rather than free, and the call is content-cached — the same inputs never bill twice, unless the last reply could not be read: then a retry asks for that one again.
 
 ## Where it sits
 
