@@ -9,6 +9,7 @@ dossier records the miss instead of a page about something else.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from ..dossier import Dossier, Fact, Source
 from . import Http, register_researcher
@@ -40,10 +41,25 @@ _STOP = {
 }
 
 
+_WORK_KINDS = set(
+    "song single ep album film book novel play musical opera poem".split()
+)
+"""What a page about a work is called in its title's parenthesis."""
+
+_RANK_BONUS = 0.3
+"""What the first search result gains; the second gains half of it, and so on."""
+
+
+def _fold(text: str) -> str:
+    """Lower case, without accents, a curly apostrophe made straight."""
+    text = unicodedata.normalize("NFKD", text.lower().replace("\u2019", "'"))
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
 def content_words(text: str) -> set[str]:
-    """Lower-cased alphanumeric words minus stopwords, plurals folded."""
+    """Lower-cased alphanumeric words minus stopwords and accents, plurals folded."""
     out = set()
-    for w in re.findall(r"[a-z0-9']+", text.lower()):
+    for w in re.findall(r"[a-z0-9']+", _fold(text)):
         if w in _STOP or len(w) < 2:
             continue
         out.add(w[:-1] if w.endswith("s") and len(w) > 3 else w)
@@ -58,8 +74,22 @@ def split_topic(topic: str) -> tuple[str, str | None]:
     return topic.strip().strip('"'), None
 
 
-def _one_space(title: str) -> str:
-    return re.sub(r"\s+", " ", title.lower()).strip()
+def _bare(title: str) -> str:
+    """A title to compare: no case, accents, double quotes or repeated spaces."""
+    return " ".join(re.sub(r'["\u201c\u201d]', " ", _fold(title)).split())
+
+
+def _without_artist_note(title: str, artist: str | None) -> str | None:
+    """``title`` less a final "(Simon & Garfunkel song)" that names the whole artist.
+
+    ``None`` when it has no such note. The note must name a kind of work: "(band)" is
+    no work by The Band.
+    """
+    m = re.match(r"^(.*\S)\s*\(([^()]*)\)$", title)
+    names = content_words(artist or "")
+    if not m or not names or not names <= content_words(m[2]):
+        return None
+    return m[1] if _WORK_KINDS & set(_fold(m[2]).split()) else None
 
 
 def best_hit(
@@ -72,8 +102,8 @@ def best_hit(
     title match + 0.25 when the artist's name appears in the title + a small
     bonus for search rank, so a near-tie goes to Wikipedia's own ordering.
 
-    The artist's own words in a title are no mismatch, and a "(Simon & Garfunkel
-    song)" disambiguator that names the artist leaves the title exact:
+    A "(Lionel Richie song)" that names the artist is not judged as part of the
+    title, and outweighs the search rank:
 
     >>> pages = [{"title": "Hello"}, {"title": "Hello (Lionel Richie song)"}]
     >>> best_hit(pages, "Hello", artist="Lionel Richie")["title"]
@@ -82,29 +112,27 @@ def best_hit(
     wanted = content_words(work)
     if not wanted:
         return None
-    artist_words = content_words(artist or "")
-    exact_title = _one_space(work)
     # A named work (an artist was given) must match nearly whole: "Actually
     # Sweet" must not resolve to "Actually Romantic". A loose topic may.
     min_fit = 1.5 if artist else 0.6
     best, best_score = None, 0.0
     for rank, r in enumerate(results):
-        title = r["title"]
+        without_note = _without_artist_note(r["title"], artist)
+        if without_note and not wanted <= content_words(without_note):
+            without_note = None  # another work by the artist
+        title = without_note or r["title"]
         tw = content_words(title)
         if not tw & wanted:
             continue
-        names_artist = bool(artist_words & tw)
-        tw -= artist_words - wanted
         fit = len(tw & wanted) / len(tw) + len(tw & wanted) / len(wanted)
         if fit < min_fit:
             continue
-        score = fit + 0.3 / (rank + 1)
-        plain = _one_space(title)
-        if names_artist and plain != exact_title:
-            plain = re.sub(r"\s*\([^()]*\)$", "", plain)
-        if plain == exact_title:
+        score = fit + _RANK_BONUS / (rank + 1)
+        if _bare(title) == _bare(work):
             score += 1.0
-        if names_artist:
+        if without_note:
+            score += 2 * _RANK_BONUS
+        elif artist and content_words(artist) & tw:
             score += 0.25
         if score > best_score:
             best, best_score = r, score

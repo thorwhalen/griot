@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import griot
 from griot.research import research
 from griot.research.wikipedia import best_hit, split_topic
@@ -219,3 +221,49 @@ def test_the_artists_words_do_not_excuse_other_words():
     assert _best("Hello", "Lionel Richie", "Lionel Richie Hello Goodbye Tour") is None
     # a work named after its artist keeps its words
     assert _best("Weezer", "Weezer", "Weezer discography", "Weezer") == "Weezer"
+
+
+@pytest.mark.parametrize(
+    "work, artist, titles, best",
+    [
+        # one word of the artist's name is not the artist
+        ("Forever", "Chris Cornell", ["Forever (Chris Brown song)"], None),
+        (
+            "Forever",
+            "Chris Cornell",
+            ["Forever (song)", "Forever (Chris Brown song)"],
+            "Forever (song)",
+        ),
+        # the artist's name outside a note is a part of the title
+        (
+            "Imagine",
+            "John Lennon",
+            ["Imagine: John Lennon", "Imagine (song)"],
+            "Imagine (song)",
+        ),
+        ("Actually Sweet", "Taylor Swift", ["Sweet (Taylor Swift song)"], None),
+        ("Sweet Swift", "Taylor Swift", ["Taylor Swift"], None),
+        ("Angel", "The Band", ["Angel (band)", "Angel (song)"], "Angel (song)"),
+        # the last of six results, quotes and accents
+        (
+            "Hello",
+            "Lionel Richie",
+            ["Hello", "A", "B", "C", "D", "Hello (Lionel Richie song)"],
+            "Hello (Lionel Richie song)",
+        ),
+        (
+            "Heroes",
+            "David Bowie",
+            ["Heroes", '"Heroes" (David Bowie song)'],
+            '"Heroes" (David Bowie song)',
+        ),
+        (
+            "Halo",
+            "Beyonce",
+            ["Halo", "Halo (Beyoncé song)"],
+            "Halo (Beyoncé song)",
+        ),
+    ],
+)
+def test_the_page_of_the_work_by_that_artist(work, artist, titles, best):
+    assert _best(work, artist, *titles) == best

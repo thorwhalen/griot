@@ -23,6 +23,7 @@ LLM: any ``(plan) -> (reply_text, cost_usd)`` callable.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -33,7 +34,7 @@ from typing import Any, Callable
 import braidio
 from braidio.cost import tts_cost_usd
 from braidio.formats import FORMATS
-from falaw import Plan, execute_plan_isolated, plan_llm_complete
+from falaw import Plan, execute_plan_isolated, plan_llm_complete, uncached_plan
 
 from .dossier import Dossier
 from .gates import DraftFacts, Finding, GateReport, run_gates
@@ -69,6 +70,12 @@ CHARS_PER_WORD = 6.5
 OUTPUT_TOKENS_PER_WORD = 4
 OUTPUT_TOKENS_FLOOR = 1500
 TEMPERATURE = 0.7
+
+_UNREADABLE = "unreadable_reply"
+"""The key, in ``Draft.raw``, of a reply that is no script."""
+
+UNREADABLE_CHARS_SENT_BACK = 2000
+"""How much of such a reply the revision's prompt quotes: enough to see what went wrong."""
 
 Complete = Callable[[Plan], tuple[str, float]]
 """``(plan) -> (reply_text, cost_usd_actual)`` — the LLM seam."""
@@ -163,6 +170,8 @@ class Draft:
             "picture_hints": [h.__dict__ for h in self.picture_hints],
             "sources_used": list(self.sources_used),
             "dropped": list(self.dropped),
+            # what was paid for, when it could not be read
+            **{k: v for k, v in self.raw.items() if k == _UNREADABLE},
         }
 
 
@@ -445,8 +454,9 @@ def quote(
     """
     w = get_writer(writer)
     minutes = w.default_minutes if minutes is None else minutes
-    plan = plan_write(
-        w, dossier, minutes=minutes, extra_input_tokens=extra_input_tokens
+    # A cached reply is priced too: when it is no good, the calls after it are paid.
+    plan = uncached_plan(
+        plan_write(w, dossier, minutes=minutes, extra_input_tokens=extra_input_tokens)
     )
     calls = 1 + w.max_revisions
     per_call = plan.total_cost_usd if not plan.has_unknown_costs else None
@@ -465,43 +475,73 @@ def quote(
     )
 
 
-def _complete_via_falaw(plan: Plan, *, use_cache: bool = True) -> tuple[str, float]:
-    """Run the plan's one call; ask again when the cache holds a reply nobody can read.
+def _complete_via_falaw(
+    plan: Plan, *, use_cache: bool = True, replace_unreadable: bool = False
+) -> tuple[str, float]:
+    """Run the plan's one call.
 
-    Asking again replaces the cached reply, so a retry is not stuck with it. It
-    stays within the quote, which counts every call as paid.
+    With ``replace_unreadable``, a reply that comes from the cache and that nobody
+    can read is asked for again, which replaces it there: a retry is not stuck with it.
     """
-
-    def run(*, refresh: bool = False) -> tuple[str, float]:
-        report = execute_plan_isolated(
-            plan, use_cache=use_cache, refresh=refresh, halt_on_failure=True
-        )
-        report.artifacts_or_raise()
-        art = list(report.produced)[0]
-        if not art.path:
-            raise RuntimeError("the LLM artifact has no path to read")
-        return Path(art.path).read_text(encoding="utf-8"), float(art.cost_usd or 0.0)
-
-    reply, cost = run()
-    if use_cache and plan.calls[0].cache_status == "hit":
+    report = execute_plan_isolated(plan, use_cache=use_cache, halt_on_failure=True)
+    reply, cost = _reply_of(report)
+    if replace_unreadable and report.outcomes[0].cache_hit:
         try:
             _parse_reply(reply)
         except ValueError:
-            return run(refresh=True)
+            return _reply_of(
+                execute_plan_isolated(plan, refresh=True, halt_on_failure=True)
+            )
     return reply, cost
+
+
+def _reply_of(report) -> tuple[str, float]:
+    """The text of a one-call run and what it cost."""
+    report.artifacts_or_raise()
+    art = list(report.produced)[0]
+    if not art.path:
+        raise RuntimeError("the LLM artifact has no path to read")
+    return Path(art.path).read_text(encoding="utf-8"), float(art.cost_usd or 0.0)
 
 
 def _parse_reply(reply: str) -> dict[str, Any]:
     """The JSON object of a writer's reply. Raises ``ValueError`` when it is none."""
     try:
         obj = json.loads(_fence_strip(reply))
-    except json.JSONDecodeError as e:
+    except (json.JSONDecodeError, RecursionError) as e:
         raise ValueError(
             f"the writer's reply was not valid JSON ({e}); first 200 chars: {reply[:200]!r}"
         ) from e
-    if not isinstance(obj, dict) or not isinstance(obj.get("beats"), list):
-        raise ValueError("the writer's reply is not an object with a 'beats' list")
+    beats = obj.get("beats") if isinstance(obj, dict) else None
+    if not isinstance(beats, list) or (
+        beats and not any(isinstance(b, dict) for b in beats)
+    ):
+        raise ValueError(
+            "the writer's reply is not an object with a 'beats' list of objects"
+        )
     return obj
+
+
+def _list_in(obj: dict[str, Any], key: str, dropped: list[str]) -> list[Any]:
+    """The list under ``key``; anything else there is noted in ``dropped``."""
+    value = obj.get(key) or []
+    if isinstance(value, list):
+        return value
+    dropped.append(f"{key} is not a list")
+    return []
+
+
+def _lead_gap(beat: dict[str, Any], label: str, dropped: list[str]) -> float:
+    """The silence asked for before a beat; 0 when it is not a number of seconds."""
+    value = beat.get("lead_gap_s") or 0.0
+    try:
+        gap = float(value)
+    except (TypeError, ValueError, OverflowError):
+        gap = math.nan
+    if math.isfinite(gap):
+        return gap
+    dropped.append(f"{label}: lead_gap_s {value!r} is not a number of seconds")
+    return 0.0
 
 
 def draft_from_reply(
@@ -523,14 +563,17 @@ def draft_from_reply(
     kept_at: dict[int, int] = {}
     timed_texts = {t.text.strip().lower() for t in dossier.timed_lines}
     for i, b in enumerate(obj["beats"]):
-        kind = (b or {}).get("type")
+        if not isinstance(b, dict):
+            dropped.append(f"beat {i}: not an object")
+            continue
+        kind = b.get("type")
         if kind == "narration":
             text = str(b.get("text") or "").strip()
             if not text:
                 dropped.append(f"beat {i}: empty narration")
                 continue
             role = b.get("role") or "presenter"
-            gap = float(b.get("lead_gap_s") or 0.0)
+            gap = _lead_gap(b, f"beat {i}", dropped)
             kept_at[i] = len(beats)
             if role == "record":
                 beats.append(
@@ -550,17 +593,20 @@ def draft_from_reply(
                 dropped.append(f"beat {i}: segment {ref!r} does not name a timed line")
                 continue
             placement = b.get("placement") or "before"
-            kept_at[i] = len(beats)
-            beats.append(
-                braidio.SegmentBeat(
+            try:
+                beat = braidio.SegmentBeat(
                     ref, rights="copyright-third-party", placement=placement
                 )
-            )
+            except ValueError as e:
+                dropped.append(f"beat {i}: {e}")
+                continue
+            kept_at[i] = len(beats)
+            beats.append(beat)
         else:
             dropped.append(f"beat {i}: unknown beat type {kind!r}")
 
     hints: list[PictureHint] = []
-    for h in obj.get("picture_hints") or []:
+    for h in _list_in(obj, "picture_hints", dropped):
         try:
             raw_index = int(h["beat_index"])
             if raw_index not in kept_at:
@@ -575,9 +621,10 @@ def draft_from_reply(
                     source=h.get("source") or None,
                 )
             )
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             dropped.append(f"picture hint {h!r} is malformed")
 
+    sources_used = tuple(str(s) for s in _list_in(obj, "sources_used", dropped))
     title = str(obj.get("title") or dossier.subject or dossier.topic)
     slug = (
         re.sub(r"[^a-z0-9]+", "-", str(obj.get("id_slug") or title).lower()).strip("-")[
@@ -608,7 +655,7 @@ def draft_from_reply(
         minutes=minutes,
         revisions=revisions,
         cost_usd_actual=cost_usd_actual,
-        sources_used=tuple(str(s) for s in obj.get("sources_used") or ()),
+        sources_used=sources_used,
         dropped=tuple(dropped),
         raw=obj,
     )
@@ -632,7 +679,7 @@ def _unreadable_draft(
         writer=writer.name,
         model=writer.model,
         minutes=minutes,
-        raw={"unreadable_reply": reply},
+        raw={_UNREADABLE: reply},
     )
 
 
@@ -653,12 +700,16 @@ def write(
     """
     w = get_writer(writer)
     minutes = w.default_minutes if minutes is None else minutes
-    run: Complete = (
-        complete
-        if complete is not None
-        else (lambda p: _complete_via_falaw(p, use_cache=use_cache))
-    )
     spent = 0.0
+
+    def run(plan: Plan, revision: int) -> tuple[str, float]:
+        if complete is not None:
+            return complete(plan)
+        # Only the last reply is asked for again. An earlier one has its revision,
+        # which may be cached as well: a finished film replays for nothing.
+        return _complete_via_falaw(
+            plan, use_cache=use_cache, replace_unreadable=revision == w.max_revisions
+        )
 
     def gated(reply: str) -> Draft:
         try:
@@ -667,21 +718,24 @@ def write(
             return _unreadable_draft(reply, e, w, dossier, minutes=minutes)
 
     plan = plan_write(w, dossier, minutes=minutes, angle=angle)
-    reply, cost = run(plan)
+    reply, cost = run(plan, 0)
     spent += cost
     draft = gated(reply)
     for n in range(1, w.max_revisions + 1):
         if draft.ok:
             break
+        previous = draft.raw
+        if _UNREADABLE in previous:
+            previous = {_UNREADABLE: previous[_UNREADABLE][:UNREADABLE_CHARS_SENT_BACK]}
         plan = plan_write(
             w,
             dossier,
             minutes=minutes,
             angle=angle,
             findings=draft.report,
-            previous=draft.raw,
+            previous=previous,
         )
-        reply, cost = run(plan)
+        reply, cost = run(plan, n)
         spent += cost
         draft = replace(gated(reply), revisions=n)
     return replace(draft, cost_usd_actual=spent)

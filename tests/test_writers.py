@@ -265,36 +265,121 @@ def test_replies_that_stay_unreadable_come_back_as_a_failed_draft(dossier):
     assert draft.cost_usd_actual == pytest.approx(0.01 * (1 + w.max_revisions))
     payload = json.loads(json.dumps(draft.to_dict()))
     assert payload["ok"] is False and payload["script"]["beats"] == []
+    assert payload["unreadable_reply"] == TRUNCATED
+
+
+@pytest.fixture
+def paid(monkeypatch, tmp_path):
+    """The real falaw cache in a scratch folder, over a fake fal.
+
+    Call it with the replies to come; it returns the list of the prompts paid for.
+    """
+    import falaw.core
+
+    monkeypatch.setenv("FALAW_DATA_DIR", str(tmp_path / "falaw"))
+    monkeypatch.delenv("FALAW_CACHE_DIR", raising=False)
+    left, prompts = [], []
+
+    def call_fal(application, arguments, **_):
+        prompts.append(arguments["prompt"])
+        return {"output": left.pop(0)}
+
+    monkeypatch.setattr(falaw.core, "call_fal", call_fal)
+
+    def expect(*replies):
+        left[:] = replies
+        prompts.clear()
+        return prompts
+
+    return expect
+
+
+def _titled(dossier, title):
+    return json.dumps({**json.loads(good_reply(dossier)), "title": title})
+
+
+def test_a_finished_film_replays_free_after_an_unreadable_first_reply(dossier, paid):
+    calls = paid(TRUNCATED, _titled(dossier, "one"))
+    assert griot.write("song", dossier, minutes=3).ok and len(calls) == 2
+    calls = paid(_titled(dossier, "two"))
+    draft = griot.write("song", dossier, minutes=3)
+    assert calls == [] and draft.ok and draft.script.title == "one"
+
+
+def test_a_retry_is_not_stuck_with_a_cached_unreadable_reply(dossier, paid):
+    calls = paid(TRUNCATED, TRUNCATED + " ")
+    assert not griot.write("song", dossier, minutes=3).ok
+    assert len(calls) == 2  # what was just paid for is not asked for again
+    calls = paid(good_reply(dossier))
+    before = griot.quote("song", dossier, minutes=3)
+    draft = griot.write("song", dossier, minutes=3)
+    assert draft.ok and len(calls) == 1 and "REVISION" in calls[0]
+    assert 0 < draft.cost_usd_actual <= before.llm_usd  # cached or not, it is priced
+    calls = paid()
+    assert griot.write("song", dossier, minutes=3).ok and calls == []
+
+
+def test_an_unpriced_model_stays_unknown_when_its_reply_is_cached(dossier, paid):
+    from dataclasses import replace
+
+    w = replace(griot.get_writer("song"), model="nobody/no-such-model")
+    paid(good_reply(dossier))
+    griot.write(w, dossier, minutes=3)
+    assert griot.quote(w, dossier, minutes=3).llm_unknown
+
+
+def test_the_revision_quotes_only_the_start_of_an_unreadable_reply(dossier):
+    prompts, long = [], "no JSON here. " * 5000
+    complete = _replies(long, good_reply(dossier), prompts=prompts)
+    assert griot.write("song", dossier, minutes=3, complete=complete).ok
+    assert "no JSON here." in prompts[1]
+    assert len(prompts[1]) < len(prompts[0]) + 4000
 
 
 @pytest.mark.parametrize(
-    "status, cached, asked",
+    "reply", ['{"beats": ["Hello there"]}', '{"beats": [3]}', "[" * 100_000]
+)
+def test_beats_that_are_no_objects_are_unreadable(dossier, reply):
+    complete = _replies(reply, good_reply(dossier))
+    draft = griot.write("song", dossier, minutes=3, complete=complete)
+    assert draft.ok and draft.revisions == 1
+
+
+@pytest.mark.parametrize(
+    "change, note",
     [
-        ("hit", TRUNCATED, [False, True]),  # a bad reply in the cache is replaced
-        ("hit", None, [False]),  # a good one is served
-        ("miss", TRUNCATED, [False]),  # just paid for: the revision deals with it
+        ({"picture_hints": 5}, "picture_hints is not a list"),
+        ({"sources_used": "http://x"}, "sources_used is not a list"),
     ],
 )
-def test_a_cached_unreadable_reply_is_asked_for_again(
-    dossier, monkeypatch, tmp_path, status, cached, asked
-):
+def test_a_list_of_another_shape_is_dropped(dossier, change, note):
+    reply = json.dumps({**json.loads(good_reply(dossier)), **change})
+    draft = griot.draft_from_reply(reply, griot.get_writer("song"), dossier, minutes=3)
+    assert note in draft.dropped and len(draft.script.beats) == 5
+
+
+@pytest.mark.parametrize("gap", ["0.4s", [1], float("nan"), float("inf")])
+def test_a_gap_that_is_no_number_is_dropped(dossier, gap):
+    obj = json.loads(good_reply(dossier))
+    obj["beats"][0]["lead_gap_s"] = gap
+    obj["beats"].append("and so on")
+    draft = griot.draft_from_reply(
+        json.dumps(obj), griot.get_writer("song"), dossier, minutes=3
+    )
+    assert draft.script.beats[0].lead_gap_s == 0 and len(draft.script.beats) == 5
+    assert any("lead_gap_s" in d for d in draft.dropped)
+    assert "beat 5: not an object" in draft.dropped
+
+
+def test_a_clip_placed_nowhere_known_is_dropped(dossier):
     from dataclasses import replace
-    from types import SimpleNamespace
 
-    from griot import writers
-
-    good, seen = good_reply(dossier), []
-
-    def execute(plan, *, use_cache, refresh, halt_on_failure):
-        seen.append(refresh)
-        path = tmp_path / "reply.json"
-        path.write_text(good if refresh or cached is None else cached)
-        art = SimpleNamespace(path=str(path), cost_usd=None)
-        return SimpleNamespace(produced=[art], artifacts_or_raise=lambda: [art])
-
-    monkeypatch.setattr(writers, "execute_plan_isolated", execute)
-    plan = plan_write(griot.get_writer("song"), dossier, minutes=3)
-    call = replace(plan.calls[0], cache_status=status)
-    reply, _ = writers._complete_via_falaw(replace(plan, calls=(call,)))
-    assert seen == asked
-    assert reply == (good if asked[-1] or cached is None else cached)
+    line = griot.TimedLine(0, 1.0, None, "a line of the song")
+    obj = {"beats": [{"type": "segment", "reference": line.text, "placement": "over"}]}
+    draft = griot.draft_from_reply(
+        json.dumps(obj),
+        griot.get_writer("song"),
+        replace(dossier, timed_lines=(line,)),
+        minutes=3,
+    )
+    assert draft.script.beats == [] and "placement" in draft.dropped[0]
