@@ -88,17 +88,27 @@ def gate_expressiveness(d: DraftFacts) -> Iterable[Finding]:
         yield Finding("expressiveness", msg)
 
 
+def _words_only(text: str) -> str:
+    """Lower case, one space between words, no quotes and no apostrophes.
+
+    >>> _words_only("\u2018Cause I\u2019ve come \u2014 rollin' in")
+    'cause ive come rollin in'
+    """
+    text = re.sub(
+        r"(?<=\w)['\u2018\u2019\u02bc\u2032\uff07`\u00b4](?=\w)", "", text.lower()
+    )
+    return " ".join(re.sub(r"[^a-z0-9 ]+", " ", text).split())
+
+
 def gate_lyric_leak(d: DraftFacts) -> Iterable[Finding]:
     if not d.lyrics:
         return
-    prose = " ".join(re.sub(r"\[[^\]]+\]", " ", t).lower() for t in d.narration)
-    prose = re.sub(r"[^a-z0-9' ]+", " ", prose)
-    prose = re.sub(r"\s+", " ", prose)
+    prose = _words_only(" ".join(re.sub(r"\[[^\]]+\]", " ", t) for t in d.narration))
     for line in d.lyrics.splitlines():
         line = line.strip()
         if not line or line.startswith("["):
             continue
-        norm = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]+", " ", line.lower())).strip()
+        norm = _words_only(line)
         if len(norm.split()) >= LYRIC_LEAK_MIN_WORDS and norm in prose:
             yield Finding(
                 "lyric_leak",

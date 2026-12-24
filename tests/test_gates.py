@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from griot.gates import DraftFacts, run_gates
 
 TAGGED = (
@@ -65,6 +67,35 @@ def test_lyric_leak_catches_a_whole_line_but_not_a_fragment():
         f.gate == "lyric_leak"
         for f in run_gates(facts(narration=fragment, lyrics=lyrics)).findings
     )
+
+
+@pytest.mark.parametrize("sung, said", ["\u2019'", "'\u2019", "\u2018'", "''"])
+def test_lyric_leak_does_not_depend_on_the_apostrophe(sung, said):
+    line = "The kettle{}s been singing all night long"
+    leak = [f"{TAGGED} {line.format(said)}."] + [TAGGED] * 4
+    found = run_gates(facts(narration=leak, lyrics=line.format(sung))).findings
+    assert "lyric_leak" in {f.gate for f in found}
+
+
+@pytest.mark.parametrize(
+    "sung, said",
+    [
+        (
+            "\u2019Cause the kettle never told me so",
+            "Cause the kettle never told me so",
+        ),
+        ("Rollin\u2019 my barrow up the lane", "rollin my barrow up the lane"),
+        (
+            "She said \u2018Come home\u2019 to the kettle",
+            "She said come home to the kettle",
+        ),
+        ("She said come home to the kettle", "She said 'come home' to the kettle"),
+    ],
+)
+def test_lyric_leak_does_not_depend_on_the_quotes(sung, said):
+    leak = [f"{TAGGED} {said}."] + [TAGGED] * 4
+    found = run_gates(facts(narration=leak, lyrics=sung)).findings
+    assert "lyric_leak" in {f.gate for f in found}
 
 
 def test_length_is_a_band_around_the_budget():
