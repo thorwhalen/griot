@@ -657,6 +657,9 @@ and the rest still run: the writer is told, not the exception.</p>
 <dt class="sig sig-object py" id="griot.write">
 <span class="sig-prename descclassname"><span class="pre">griot.</span></span><span class="sig-name descname"><span class="pre">write</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">writer</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossier</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">minutes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">complete</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_cache</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/griot/writers.html#write"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#griot.write" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#griot.write'">¶</a></dt>
 <dd><p>Research → this. Write, gate, revise at most <code class="docutils literal notranslate"><span class="pre">max_revisions</span></code> times, return the draft with its report.</p>
+<p>A reply that is not the JSON object asked for is a finding like any other: it
+uses a revision, and if the last reply is one, the draft comes back without
+beats, its report saying so and the reply kept in <code class="docutils literal notranslate"><span class="pre">raw</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="griot.writers.html#griot.writers.Draft" title="griot.writers.Draft"><code class="xref py py-class docutils literal notranslate"><span class="pre">Draft</span></code></a></span></p>
@@ -764,7 +767,7 @@ and the rest still run: the writer is told, not the exception.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=282f96c0"></script>
+<script src="../_static/documentation_options.js?v=bbaf98b3"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

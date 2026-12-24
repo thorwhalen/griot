@@ -163,7 +163,7 @@
 </section>
 <section id="cost">
 <h2>Cost<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#cost" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#cost'">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">quote()</span></code> composes the exact falaw plan <code class="docutils literal notranslate"><span class="pre">write()</span></code> runs, so the price is known before the call, an unpriced model reads as <em>unknown</em> rather than free, and the call is content-cached — the same inputs never bill twice.</p>
+<p><code class="docutils literal notranslate"><span class="pre">quote()</span></code> composes the exact falaw plan <code class="docutils literal notranslate"><span class="pre">write()</span></code> runs, so the price is known before the call, an unpriced model reads as <em>unknown</em> rather than free, and the call is content-cached — the same inputs never bill twice, unless the last reply could not be read: then a retry asks for that one again.</p>
 </section>
 <section id="where-it-sits">
 <h2>Where it sits<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#where-it-sits" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#where-it-sits'">¶</a></h2>
@@ -172,7 +172,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-23 22:36 UTC from <a href="https://github.com/thorwhalen/griot/commit/bb743ebe5484665770778d1b4f12e204918ef717">bb743eb</a> (main) · griot 0.0.5 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 05:16 UTC from <a href="https://github.com/thorwhalen/griot/commit/3e10f8a3a6fa151c6c522d609bfcb16722b78f80">3e10f8a</a> (main) · griot 0.0.7 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -193,7 +193,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=282f96c0"></script>
+<script src="_static/documentation_options.js?v=bbaf98b3"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

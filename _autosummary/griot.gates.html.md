@@ -47,7 +47,7 @@ The findings as a numbered list for the revision prompt.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### griot.gates.run_gates(facts, , names=('platitudes', 'expressiveness', 'lyric_leak', 'length', 'shape'))
+### griot.gates.run_gates(facts, `*`, names=('platitudes', 'expressiveness', 'lyric_leak', 'length', 'shape'))
 
 Run the named gates and collect every finding.
 

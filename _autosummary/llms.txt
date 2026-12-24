@@ -2,7 +2,6 @@
 
 > Research a subject and write a spoken commentary script for it — reusable writers for braidio productions
 
-
 ## Pages in this subsection
 
 - [griot](griot.html.md): griot — research a subject, then write the spoken commentary about it.

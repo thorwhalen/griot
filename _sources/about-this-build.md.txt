@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-11-23 22:36 UTC** from commit <a href="https://github.com/thorwhalen/griot/commit/bb743ebe5484665770778d1b4f12e204918ef717"><code>bb743eb</code></a> on branch <code>main</code>, for **griot 0.0.5** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-24 05:16 UTC** from commit <a href="https://github.com/thorwhalen/griot/commit/3e10f8a3a6fa151c6c522d609bfcb16722b78f80"><code>3e10f8a</code></a> on branch <code>main</code>, for **griot 0.0.7** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install griot` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/griot/commit/bb743ebe5484665770778d1b4f12e204918ef717"><code>bb743ebe5484665770778d1b4f12e204918ef717</code></a> |
+| Commit | <a href="https://github.com/thorwhalen/griot/commit/3e10f8a3a6fa151c6c522d609bfcb16722b78f80"><code>3e10f8a3a6fa151c6c522d609bfcb16722b78f80</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,15 +26,15 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>thorwhalen/griot</code> |
-| Run | <a href="https://github.com/thorwhalen/griot/actions/runs/45280937054">45280937054</a> |
+| Run | <a href="https://github.com/thorwhalen/griot/actions/runs/51515892548">51515892548</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>bb743ebe5484665770778d1b4f12e204918ef717</code> (in the history of the built commit) |
+| Event commit | <code>b7d88d17970124856664ebf95a50ac3f230113af</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.25 |
+| epythet | 0.2.32 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -55,14 +53,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/griot/0.0.6/">0.0.6</a>, newer than the documented version (0.0.5).
+Latest release: <a href="https://pypi.org/project/griot/0.0.7/">0.0.7</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/griot && cd griot
-git checkout bb743ebe5484665770778d1b4f12e204918ef717
-pip install "epythet==0.2.25"
+git checkout 3e10f8a3a6fa151c6c522d609bfcb16722b78f80
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

@@ -90,7 +90,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A reusable author. See the module docstring.
 
-### griot.writers.draft_from_reply(reply, writer, dossier, , minutes, revisions=0, cost_usd_actual=0.0)
+### griot.writers.draft_from_reply(reply, writer, dossier, `*`, minutes, revisions=0, cost_usd_actual=0.0)
 
 Parse the model’s JSON into a gated [`Draft`](#griot.writers.Draft). Raises `ValueError` on malformed JSON.
 
@@ -104,7 +104,7 @@ Resolve a name to a [`Writer`](#griot.writers.Writer); a Writer passes through.
 * **Return type:**
   [`Writer`](#griot.writers.Writer)
 
-### griot.writers.plan_write(writer, dossier, , minutes, angle='', findings=None, previous=None, extra_input_tokens=0)
+### griot.writers.plan_write(writer, dossier, `*`, minutes, angle='', findings=None, previous=None, extra_input_tokens=0)
 
 The one-call falaw plan for a write (or a revision). Pure; spends nothing.
 
@@ -115,7 +115,7 @@ so the quote stays a ceiling.
 * **Return type:**
   `Plan`
 
-### griot.writers.quote(writer, dossier, , minutes=None, extra_input_tokens=0)
+### griot.writers.quote(writer, dossier, `*`, minutes=None, extra_input_tokens=0)
 
 Price the write (all its calls) and the voicing (from the word budget).
 
@@ -139,9 +139,13 @@ braidio’s MCP wire shape for a Script: the dataclass fields plus a `type` per 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### griot.writers.write(writer, dossier, , minutes=None, angle='', complete=None, use_cache=True)
+### griot.writers.write(writer, dossier, `*`, minutes=None, angle='', complete=None, use_cache=True)
 
 Research → this. Write, gate, revise at most `max_revisions` times, return the draft with its report.
+
+A reply that is not the JSON object asked for is a finding like any other: it
+uses a revision, and if the last reply is one, the draft comes back without
+beats, its report saying so and the reply kept in `raw`.
 
 * **Return type:**
   [`Draft`](#griot.writers.Draft)

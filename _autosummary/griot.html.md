@@ -145,7 +145,7 @@ what was looked for and not found — the writer is told.
 * **Type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-#### as_brief(, max_annotations=16, annotation_chars=550)
+#### as_brief(`*`, max_annotations=16, annotation_chars=550)
 
 The flat evidence brief handed to the writer.
 
@@ -218,14 +218,14 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 The bytes-in seam: two verbs, both GET.
 
-#### json(url, , params=None, headers=None)
+#### json(url, `*`, params=None, headers=None)
 
 GET `url` and return the decoded JSON body.
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-#### text(url, , params=None, headers=None)
+#### text(url, `*`, params=None, headers=None)
 
 GET `url` and return the body as text.
 
@@ -268,7 +268,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A reusable author. See the module docstring.
 
-### griot.build_prompt(writer, dossier, , minutes, angle='', findings=None, previous=None)
+### griot.build_prompt(writer, dossier, `*`, minutes, angle='', findings=None, previous=None)
 
 The `(system, user)` pair for one write or one revision.
 
@@ -282,7 +282,7 @@ The anti-platitude checklist, verbatim (the “paste into writer prompts” file
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### griot.draft_from_reply(reply, writer, dossier, , minutes, revisions=0, cost_usd_actual=0.0)
+### griot.draft_from_reply(reply, writer, dossier, `*`, minutes, revisions=0, cost_usd_actual=0.0)
 
 Parse the model’s JSON into a gated [`Draft`](#griot.Draft). Raises `ValueError` on malformed JSON.
 
@@ -313,7 +313,7 @@ concatenated in that order, with duplicate sources (by URL) dropped.
 * **Return type:**
   [`Dossier`](griot.dossier.html.md#griot.dossier.Dossier)
 
-### griot.plan_write(writer, dossier, , minutes, angle='', findings=None, previous=None, extra_input_tokens=0)
+### griot.plan_write(writer, dossier, `*`, minutes, angle='', findings=None, previous=None, extra_input_tokens=0)
 
 The one-call falaw plan for a write (or a revision). Pure; spends nothing.
 
@@ -324,7 +324,7 @@ so the quote stays a ceiling.
 * **Return type:**
   `Plan`
 
-### griot.quote(writer, dossier, , minutes=None, extra_input_tokens=0)
+### griot.quote(writer, dossier, `*`, minutes=None, extra_input_tokens=0)
 
 Price the write (all its calls) and the voicing (from the word budget).
 
@@ -345,7 +345,7 @@ Make `writer` available by name (replaces a same-named one).
 * **Return type:**
   [`Writer`](griot.writers.html.md#griot.writers.Writer)
 
-### griot.research(topic, , researchers=('wikipedia',), http=None)
+### griot.research(topic, `*`, researchers=('wikipedia',), http=None)
 
 Run `researchers` in order on `topic` and merge what they found.
 
@@ -357,7 +357,7 @@ and the rest still run: the writer is told, not the exception.
 * **Return type:**
   [`Dossier`](griot.dossier.html.md#griot.dossier.Dossier)
 
-### griot.run_gates(facts, , names=('platitudes', 'expressiveness', 'lyric_leak', 'length', 'shape'))
+### griot.run_gates(facts, `*`, names=('platitudes', 'expressiveness', 'lyric_leak', 'length', 'shape'))
 
 Run the named gates and collect every finding.
 
@@ -371,9 +371,13 @@ One critic’s card: how they write, what they pay attention to, borrow this, do
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### griot.write(writer, dossier, , minutes=None, angle='', complete=None, use_cache=True)
+### griot.write(writer, dossier, `*`, minutes=None, angle='', complete=None, use_cache=True)
 
 Research → this. Write, gate, revise at most `max_revisions` times, return the draft with its report.
+
+A reply that is not the JSON object asked for is a finding like any other: it
+uses a revision, and if the last reply is one, the draft comes back without
+beats, its report saying so and the reply kept in `raw`.
 
 * **Return type:**
   [`Draft`](griot.writers.html.md#griot.writers.Draft)

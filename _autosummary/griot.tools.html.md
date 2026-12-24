@@ -14,21 +14,21 @@ live object crosses the boundary and nothing here prints or exits.
 | [`write`](#griot.tools.write)(topic, \*[, writer, minutes, angle, ...]) | Research, write, gate; the draft as JSON (and to `out` if given).                                   |
 | [`writers`](#griot.tools.writers)()                                       | The writers available, with what a picker needs to show.                                            |
 
-### griot.tools.quote(topic, , writer='general', minutes=0.0)
+### griot.tools.quote(topic, `*`, writer='general', minutes=0.0)
 
 Price the write and the voicing for `topic` before spending anything (research runs; it is free).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### griot.tools.research(topic, , writer='general')
+### griot.tools.research(topic, `*`, writer='general')
 
 Run the writer’s researchers on `topic`; the dossier as JSON.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### griot.tools.write(topic, , writer='general', minutes=0.0, angle='', out='', fake=False)
+### griot.tools.write(topic, `*`, writer='general', minutes=0.0, angle='', out='', fake=False)
 
 Research, write, gate; the draft as JSON (and to `out` if given).
 

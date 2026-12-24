@@ -107,7 +107,7 @@ what was looked for and not found — the writer is told.
 * **Type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-#### as_brief(, max_annotations=16, annotation_chars=550)
+#### as_brief(`*`, max_annotations=16, annotation_chars=550)
 
 The flat evidence brief handed to the writer.
 
