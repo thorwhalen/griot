@@ -433,3 +433,50 @@ def test_an_artist_known_before_the_song_is_kept():
     d = wikipedia("Lantern", prior=prior, http=http)
     assert d.subject == "Lantern (Ann Example song)"
     assert _asked(http, WIKI_API)[0][1]["srsearch"] == '"Lantern" Ann Example'
+
+
+@pytest.mark.parametrize(
+    "work, artist, titles, best",
+    [
+        # a name that is a year, or initials
+        ("Lantern", "The 1975", ["Lantern", "Lantern (The 1975 song)"], 1),
+        ("Lantern", "R.E.M.", ["Lantern", "Lantern (R.E.M. song)"], 1),
+        ("Lantern", "R.E.M.", ["Lantern", "Lantern (Rem Sample song)"], 0),
+        # what is said of the artist, or a guest, is not a part of the name
+        (
+            "Lantern",
+            "Ann Example (singer)",
+            ["Lantern", "Lantern (Ann Example song)"],
+            1,
+        ),
+        ("Lantern", "Ann feat. Bob Sample", ["Lantern", "Lantern (Ann song)"], 1),
+        ("Lantern", "Ann ft. Bob Sample", ["Lantern", "Lantern (Bob Sample song)"], 0),
+        ("Lantern", "Ann", ["Lantern", "Lantern (Ann ft. Bob Sample song)"], 1),
+        ("Lantern", "Ann (singer) Featuring Bob", ["Lantern", "Lantern (Ann song)"], 1),
+        ("Lantern", "Ann Featherstone", ["Lantern", "Lantern (Ann song)"], 0),
+        (
+            "Lantern",
+            "Little Feat",
+            ["Lantern (Little song)", "Lantern (Little Feat song)"],
+            1,
+        ),
+        ("Lantern", "Little Feat (band)", ["Lantern", "Lantern (Little song)"], 0),
+        ("Lantern", "Little Feat & Ann", ["Lantern", "Lantern (Little song)"], 0),
+        (
+            "Lantern",
+            "The Ft. Worth Band",
+            ["Lantern", "Lantern (The Ft. Worth Band song)"],
+            1,
+        ),
+        ("Lantern", "Ann [feat. Bob]", ["Lantern", "Lantern (Ann song)"], 1),
+        ("Lantern", "BB King", ["Lantern", "Lantern (B. B. King song)"], 1),
+        # initials, with or without spaces, before a full word
+        ("Lantern", "J.Cole", ["Lantern", "Lantern (J. Cole song)"], 1),
+        ("Lantern", "B.B. King", ["Lantern", "Lantern (B. B. King song)"], 1),
+        # a year is still no name
+        ("Lantern", "Ann Example", ["Lantern", "Lantern (1975 Ann Example song)"], 1),
+        ("Lantern", "The 1975", ["Lantern", "Lantern (1984 song)"], 0),
+    ],
+)
+def test_the_artist_is_found_however_the_name_is_written(work, artist, titles, best):
+    assert _best(work, artist, *titles) == titles[best]

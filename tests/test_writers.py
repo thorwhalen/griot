@@ -410,3 +410,14 @@ def test_a_clip_placed_nowhere_known_is_dropped(dossier):
         minutes=3,
     )
     assert draft.script.beats == [] and "placement" in draft.dropped[0]
+
+
+def test_half_a_surrogate_pair_in_a_reply_is_dropped(dossier, tmp_path):
+    prompts = []
+    bad = good_reply(dossier, words=40).replace("Two Silences", "Two \\ud83d Silences")
+    whole = good_reply(dossier).replace("Two Silences", "Two \\ud83c\\udfb5 Silences")
+    draft = griot.write(
+        "song", dossier, minutes=3, complete=_replies(bad, whole, prompts=prompts)
+    )
+    assert len(prompts) == 2 and "Two  Silences" in prompts[1]  # revised, not raised
+    assert draft.script.title == "Two \U0001f3b5 Silences"  # a whole pair is kept

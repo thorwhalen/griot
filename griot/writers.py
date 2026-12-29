@@ -509,6 +509,9 @@ def _parse_reply(reply: str) -> dict[str, Any]:
     """The JSON object of a writer's reply. Raises ``ValueError`` when it is none."""
     try:
         obj = json.loads(_fence_strip(reply))
+        # Half a surrogate pair ("\ud83d" alone) cannot be sent or saved: drop it.
+        text = json.dumps(obj, ensure_ascii=False)
+        obj = json.loads(text.encode("utf-8", "ignore"))
     except (json.JSONDecodeError, RecursionError) as e:
         raise ValueError(
             f"the writer's reply was not valid JSON ({e}); first 200 chars: {reply[:200]!r}"

@@ -47,6 +47,9 @@ _STOP = {
 _SONG_KINDS = {"song", "single"}
 """What the page of a song is called in its title's parenthesis."""
 
+_GUEST = "feat|ft|featuring"
+"""What stands before a guest in an artist's name, as a pattern."""
+
 _RANK_BONUS = 0.3
 """What the first search result gains; the second gains half of it, and so on."""
 
@@ -87,8 +90,7 @@ def is_whole_topic(title: str | None, topic: str) -> bool:
     (True, False)
     """
     title = title or ""
-    without_note = re.sub(r"\s*\([^()]*\)$", "", title)
-    return _bare(topic) in (_bare(title), _bare(without_note))
+    return _bare(topic) in (_bare(title), _bare(_without_note(title)))
 
 
 def work_and_artist(topic: str, prior: Dossier) -> tuple[str, str | None]:
@@ -110,6 +112,25 @@ def _title_words(title: str) -> list[str]:
     return [w for w in words if w not in _SONG_KINDS | {"the"}]
 
 
+def _without_note(name: str) -> str:
+    """``name`` less a final "(singer)"."""
+    return re.sub(r"\s*\([^()]*\)$", "", name)
+
+
+def _name_words(name: str) -> set[str]:
+    """:func:`content_words` of an artist's name, initials in a row read as one word ("R.E.M.")."""
+    return content_words(re.sub(r"(?<=\b\w)\.\s*(?=\w\b)", "", name))
+
+
+def _artist_words(artist: str) -> set[str]:
+    """The words of the artist's own name: no "(singer)", no guest after a "feat."."""
+    guest = rf"(?<=\S)\s+[\[(]?(?:{_GUEST})\b\.?\s+(?=[^\s&])"  # not in "Little Feat"
+    # the note may stand after the guest or before: "Little Feat (band)", "Ann (singer) feat. Bob"
+    name = _without_note(artist)
+    own = _without_note(re.split(guest, name, flags=re.I)[0])
+    return _name_words(own) or _name_words(name)
+
+
 def _without_artist_note(title: str, artist: str | None) -> str | None:
     """``title`` less a final "(Simon & Garfunkel song)" that names the artist.
 
@@ -118,12 +139,17 @@ def _without_artist_note(title: str, artist: str | None) -> str | None:
     ("(Beatles album)", "(band)") are not the song.
     """
     m = re.match(r"^(.*\S)\s*\(([^()]*)\)$", title)
-    names = content_words(artist or "")
+    names = _artist_words(artist or "")
     if not m or not names or not _SONG_KINDS & set(_fold(m[2]).split()):
         return None
-    note = re.sub(rf"\b(?:{'|'.join(_SONG_KINDS)}|\d{{4}})\b", " ", _fold(m[2]))
-    parts = re.split(r",|&|\b(?:and|feat|featuring|with)\b", note)
-    return m[1] if names in map(content_words, [note, *parts]) else None
+    # a year is not a name, unless it is the artist's ("The 1975")
+    note = re.sub(
+        rf"\b(?:{'|'.join(_SONG_KINDS)}|\d{{4}})\b",
+        lambda w: w[0] if w[0] in names else " ",
+        _fold(m[2]),
+    )
+    parts = re.split(rf",|&|\b(?:and|with|{_GUEST})\b", note)
+    return m[1] if names in map(_name_words, [note, *parts]) else None
 
 
 def best_hit(
