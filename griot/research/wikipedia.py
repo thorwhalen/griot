@@ -114,14 +114,15 @@ def _title_words(title: str) -> list[str]:
 
 
 def _name_words(name: str) -> set[str]:
-    """:func:`content_words` of an artist's name, its initials read as one word ("R.E.M.")."""
-    return content_words(re.sub(r"(?<=\b\w)\.", "", name))
+    """:func:`content_words` of an artist's name, initials in a row read as one word ("R.E.M.")."""
+    return content_words(re.sub(r"(?<=\b\w)\.\s*(?=\w\b)", "", name))
 
 
 def _artist_words(artist: str) -> set[str]:
     """The words of the artist's own name: no "(singer)", no guest after a "feat."."""
-    name = re.sub(r"\s*\([^()]*\)$", "", artist)
-    return _name_words(re.split(rf"\b(?:{_GUEST})\b", name, flags=re.I)[0])
+    guest = rf"(?<=\S)\s+[\[(]?(?:{_GUEST})\b\.?\s+(?=\S)"  # not in "Little Feat"
+    name = re.split(guest, artist, flags=re.I)[0]
+    return _name_words(re.sub(r"\s*\([^()]*\)$", "", name))
 
 
 def _without_artist_note(title: str, artist: str | None) -> str | None:

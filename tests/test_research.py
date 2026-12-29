@@ -452,6 +452,17 @@ def test_an_artist_known_before_the_song_is_kept():
         ("Lantern", "Ann feat. Bob Sample", ["Lantern", "Lantern (Ann song)"], 1),
         ("Lantern", "Ann ft. Bob Sample", ["Lantern", "Lantern (Bob Sample song)"], 0),
         ("Lantern", "Ann", ["Lantern", "Lantern (Ann ft. Bob Sample song)"], 1),
+        ("Lantern", "Ann (singer) Featuring Bob", ["Lantern", "Lantern (Ann song)"], 1),
+        ("Lantern", "Ann Featherstone", ["Lantern", "Lantern (Ann song)"], 0),
+        (
+            "Lantern",
+            "Little Feat",
+            ["Lantern (Little song)", "Lantern (Little Feat song)"],
+            1,
+        ),
+        # initials, with or without spaces, before a full word
+        ("Lantern", "J.Cole", ["Lantern", "Lantern (J. Cole song)"], 1),
+        ("Lantern", "B.B. King", ["Lantern", "Lantern (B. B. King song)"], 1),
         # a year is still no name
         ("Lantern", "Ann Example", ["Lantern", "Lantern (1975 Ann Example song)"], 1),
         ("Lantern", "The 1975", ["Lantern", "Lantern (1984 song)"], 0),
