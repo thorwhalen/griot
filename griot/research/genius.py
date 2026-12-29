@@ -142,10 +142,10 @@ def genius(topic: str, *, prior: Dossier, http: Http) -> Dossier:
     work, artist_hint = work_and_artist(topic, prior)
     query = f"{work} {artist_hint}" if artist_hint else work
     stubs = search_songs(http, query, token=token)
-    if names_an_artist(topic, prior):
-        if theirs := [s for s in stubs if _is_song_by(s, work, artist_hint)]:
-            stubs = theirs
-        elif named := [s for s in stubs if is_whole_topic(s.get("title"), topic)]:
+    if names_an_artist(topic, prior) and not any(
+        _is_song_by(s, work, artist_hint) for s in stubs
+    ):
+        if named := [s for s in stubs if is_whole_topic(s.get("title"), topic)]:
             work, stubs = topic, named
     wanted = content_words(work)
     top = next((s for s in stubs if content_words(s.get("title") or "") & wanted), None)

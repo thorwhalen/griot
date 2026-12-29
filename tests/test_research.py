@@ -401,7 +401,7 @@ def test_the_song_by_the_named_artist_wins_over_a_title_that_repeats_the_topic(
     monkeypatch,
 ):
     monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
-    http = _genius_http(("Lantern by Ann Example", "Pupil"), ("Lantern", "Ann Example"))
+    http = _genius_http(("Lantern", "Ann Example"), ("Lantern by Ann Example", "Pupil"))
     d = research("Lantern by Ann Example", researchers=("genius",), http=http)
     assert (d.subject, d.artist) == ("Lantern", "Ann Example")
 
@@ -409,8 +409,15 @@ def test_the_song_by_the_named_artist_wins_over_a_title_that_repeats_the_topic(
 def test_genius_keeps_a_resolved_song_beside_one_named_like_the_topic(monkeypatch):
     monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
     http = _genius_http(("Lantern", "Ann Example"), ("Side by Side", "Bob Sample"))
-    prior = griot.Dossier(topic="t", subject="Lantern", artist="Ann Example")
+    prior = griot.Dossier(topic="t", subject="Lantern")
     assert genius("Side by Side", prior=prior, http=http).subject == "Lantern"
+
+
+def test_genius_keeps_its_own_order_when_no_title_is_the_whole_topic(monkeypatch):
+    monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
+    http = _genius_http(("Lantern!", "Ann Example"), ("Lantern (Live)", "Ann Example"))
+    d = research("Lantern by Ann Example", researchers=("genius",), http=http)
+    assert d.subject == "Lantern!"
 
 
 def test_wikipedia_reads_the_whole_topic_when_a_page_is_named_by_it():
