@@ -6,6 +6,7 @@ import pytest
 
 import griot
 from griot.research import research
+from griot.research.genius import genius
 from griot.research.wikipedia import best_hit, split_topic
 
 from .conftest import FakeHttp
@@ -317,3 +318,80 @@ def test_the_artists_words_do_not_excuse_other_words():
 )
 def test_the_page_of_the_work_by_that_artist(work, artist, titles, best):
     assert _best(work, artist, *titles) == best
+
+
+def _asked(http, prefix):
+    return [(u, p) for u, p in http.calls if u.startswith(prefix)]
+
+
+def _genius_http(*songs: tuple[str, str]) -> FakeHttp:
+    """The official API with these ``(title, artist)`` songs, in the order of a search."""
+    stubs = [
+        {"id": i, "title": t, "url": "", "primary_artist": {"name": a}}
+        for i, (t, a) in enumerate(songs, 1)
+    ]
+    api = "https://api.genius.com"
+    return FakeHttp(
+        json_routes={
+            f"{api}/search": {"response": {"hits": [{"result": s} for s in stubs]}},
+            **{f"{api}/songs/{s['id']}": {"response": {"song": s}} for s in stubs},
+            f"{api}/referents": {"response": {"referents": []}},
+        }
+    )
+
+
+def test_a_resolved_title_is_not_split_again(monkeypatch):
+    monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
+    http = _genius_http(("Side by Side", "Ann Example"))
+    wiki = wiki_http("Side by Side (Ann Example song)", "Side")
+    http.json_routes.update(wiki.json_routes)
+    d = research(
+        "Side by Side by Ann Example", researchers=("genius", "wikipedia"), http=http
+    )
+    assert d.subject == "Side by Side" and d.artist == "Ann Example"
+    assert _asked(http, WIKI_API)[0][1]["srsearch"] == '"Side by Side" Ann Example'
+    assert d.sources[1].title == "Side by Side (Ann Example song)"
+
+
+def test_genius_searches_with_what_was_resolved(monkeypatch):
+    monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
+    http = _genius_http(("Side by Side", "Ann Example"))
+    prior = griot.Dossier(topic="t", subject="Side by Side", artist="Ann Example")
+    genius("t", prior=prior, http=http)
+    asked = _asked(http, "https://api.genius.com/search")
+    assert asked[0][1] == {"q": "Side by Side Ann Example"}
+
+
+def test_a_topic_that_is_a_title_with_by_in_it(monkeypatch):
+    monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
+    d = research(
+        "Side by Side",
+        researchers=("genius",),
+        http=_genius_http(("Side", "Bob Sample"), ("Side by Side", "Ann Example")),
+    )
+    assert (d.subject, d.artist) == ("Side by Side", "Ann Example")
+    d = research(
+        "Side by Side",
+        researchers=("wikipedia", "lrclib"),
+        http=wiki_http("Side (Side song)", "Side by Side (film)"),
+    )
+    assert d.subject == "Side by Side (film)"
+    # no artist is known, so nothing is timed
+    assert d.missing[-1].startswith("lrclib: no song + artist")
+
+
+@pytest.mark.parametrize(
+    "title, segment, page",
+    [
+        ("AB/CD", "AB%2FCD", "AB/CD"),
+        ("Who Is It?", "Who_Is_It%3F", "Who_Is_It%3F"),
+        ("100% Sure", "100%25_Sure", "100%25_Sure"),
+        ("Déjà (song)", "D%C3%A9j%C3%A0_%28song%29", "D%C3%A9j%C3%A0_(song)"),
+    ],
+)
+def test_a_page_title_is_quoted_in_the_addresses(title, segment, page):
+    http = wiki_http(title)
+    d = research(title, researchers=("wikipedia",), http=http)
+    assert _asked(http, WIKI_SUMMARY)[0][0] == WIKI_SUMMARY + segment
+    assert d.sources[0].url == f"https://en.wikipedia.org/wiki/{page}"
+    assert not d.missing

@@ -26,7 +26,7 @@ from songsrc import extract_lyrics
 
 from ..dossier import Annotation, Dossier, Source
 from . import Http, register_researcher
-from .wikipedia import content_words, split_topic
+from .wikipedia import content_words, named_by_whole_topic, work_and_artist
 
 PUBLIC_API = "https://genius.com/api"
 OFFICIAL_API = "https://api.genius.com"
@@ -128,9 +128,12 @@ def _annotations(refs: list[dict[str, Any]]) -> list[Annotation]:
 def genius(topic: str, *, prior: Dossier, http: Http) -> Dossier:
     """Resolve ``topic`` to one song; bring its lyrics and annotations."""
     token = os.environ.get(TOKEN_ENV) or None
-    work, artist_hint = split_topic(prior.subject or topic)
+    work, artist_hint = work_and_artist(topic, prior)
     query = f"{work} {artist_hint}" if artist_hint else work
     stubs = search_songs(http, query, token=token)
+    if artist_hint and not prior.subject:
+        if named := named_by_whole_topic(stubs, topic):
+            work, stubs = topic, named
     wanted = content_words(work)
     top = next((s for s in stubs if content_words(s.get("title") or "") & wanted), None)
     if top is None:
