@@ -14,7 +14,7 @@ from songsrc import parse_lrc as _parse_lrc
 
 from ..dossier import Dossier, Source, TimedLine
 from . import Http, register_researcher
-from .wikipedia import split_topic
+from .wikipedia import is_whole_topic, split_topic
 
 API = "https://lrclib.net/api"
 
@@ -54,7 +54,7 @@ def lrclib(topic: str, *, prior: Dossier, http: Http) -> Dossier:
     track, artist = prior.subject, prior.artist
     if not (track and artist):
         work, by = split_topic(topic)
-        if by:
+        if by and not is_whole_topic(track, topic):
             track, artist = work, by
     if not (track and artist):
         return Dossier(

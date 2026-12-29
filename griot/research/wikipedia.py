@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from urllib.parse import quote
 
 from ..dossier import Dossier, Fact, Source
 from . import Http, register_researcher
@@ -17,6 +18,8 @@ from . import Http, register_researcher
 API = "https://en.wikipedia.org/w/api.php"
 REST_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 PAGE = "https://en.wikipedia.org/wiki/"
+_PAGE_SAFE = "/:@!$*(),;"
+"""What Wikipedia leaves as it is in a page's address; the summary's title is one path segment."""
 
 MAX_EXTRACT_CHARS = 6000
 """How much of the page's plain extract becomes facts (the lead and a little)."""
@@ -75,6 +78,30 @@ def split_topic(topic: str) -> tuple[str, str | None]:
 def _bare(title: str) -> str:
     """A title to compare: no case, accents, double quotes or repeated spaces."""
     return " ".join(re.sub(r'["\u201c\u201d]', " ", _fold(title)).split())
+
+
+def is_whole_topic(title: str | None, topic: str) -> bool:
+    """Whether ``title``, less a final "(film)", is all of ``topic``: a "by" in it is a word of the title.
+
+    >>> is_whole_topic("Stand by Me (film)", "Stand by Me"), is_whole_topic("Stand", "Stand by Me")
+    (True, False)
+    """
+    title = title or ""
+    without_note = re.sub(r"\s*\([^()]*\)$", "", title)
+    return _bare(topic) in (_bare(title), _bare(without_note))
+
+
+def work_and_artist(topic: str, prior: Dossier) -> tuple[str, str | None]:
+    """What an earlier researcher resolved, as it is; failing that, the topic split."""
+    if prior.subject:
+        return prior.subject, prior.artist
+    work, by = split_topic(topic)
+    return work, by or prior.artist
+
+
+def names_an_artist(topic: str, prior: Dossier) -> bool:
+    """Whether :func:`work_and_artist` took the artist from the topic, which may be wrong."""
+    return not prior.subject and split_topic(topic)[1] is not None
 
 
 def _title_words(title: str) -> list[str]:
@@ -163,8 +190,7 @@ def _paragraph_facts(extract: str, url: str) -> list[Fact]:
 @register_researcher("wikipedia")
 def wikipedia(topic: str, *, prior: Dossier, http: Http) -> Dossier:
     """Resolve ``topic`` to one page and read its lead."""
-    work, artist = split_topic(prior.subject or topic)
-    artist = artist or prior.artist
+    work, artist = work_and_artist(topic, prior)
     query = f'"{work}" {artist}' if artist else work
     hits = http.json(
         API,
@@ -181,6 +207,9 @@ def wikipedia(topic: str, *, prior: Dossier, http: Http) -> Dossier:
         return Dossier(
             topic=topic, missing=(f"wikipedia: no page found for {query!r}",)
         )
+    if names_an_artist(topic, prior):
+        if named := [r for r in results if is_whole_topic(r["title"], topic)]:
+            work, artist, results = topic, prior.artist, named
     top = best_hit(results, work, artist=artist)
     if top is None:
         titles = ", ".join(r["title"] for r in results[:3])
@@ -189,9 +218,10 @@ def wikipedia(topic: str, *, prior: Dossier, http: Http) -> Dossier:
             missing=(f"wikipedia: nothing matching {query!r} (nearest: {titles})",),
         )
     title = top["title"]
-    url = PAGE + title.replace(" ", "_")
+    name = title.replace(" ", "_")
+    url = PAGE + quote(name, safe=_PAGE_SAFE)
 
-    summary = http.json(REST_SUMMARY + title.replace(" ", "_"))
+    summary = http.json(REST_SUMMARY + quote(name, safe=""))
     description = summary.get("description") or ""
     lead = summary.get("extract") or ""
 
