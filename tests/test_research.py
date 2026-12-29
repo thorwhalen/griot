@@ -460,6 +460,16 @@ def test_an_artist_known_before_the_song_is_kept():
             ["Lantern (Little song)", "Lantern (Little Feat song)"],
             1,
         ),
+        ("Lantern", "Little Feat (band)", ["Lantern", "Lantern (Little song)"], 0),
+        ("Lantern", "Little Feat & Ann", ["Lantern", "Lantern (Little song)"], 0),
+        (
+            "Lantern",
+            "The Ft. Worth Band",
+            ["Lantern", "Lantern (The Ft. Worth Band song)"],
+            1,
+        ),
+        ("Lantern", "Ann [feat. Bob]", ["Lantern", "Lantern (Ann song)"], 1),
+        ("Lantern", "BB King", ["Lantern", "Lantern (B. B. King song)"], 1),
         # initials, with or without spaces, before a full word
         ("Lantern", "J.Cole", ["Lantern", "Lantern (J. Cole song)"], 1),
         ("Lantern", "B.B. King", ["Lantern", "Lantern (B. B. King song)"], 1),

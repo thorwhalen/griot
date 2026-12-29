@@ -90,8 +90,7 @@ def is_whole_topic(title: str | None, topic: str) -> bool:
     (True, False)
     """
     title = title or ""
-    without_note = re.sub(r"\s*\([^()]*\)$", "", title)
-    return _bare(topic) in (_bare(title), _bare(without_note))
+    return _bare(topic) in (_bare(title), _bare(_without_note(title)))
 
 
 def work_and_artist(topic: str, prior: Dossier) -> tuple[str, str | None]:
@@ -113,6 +112,11 @@ def _title_words(title: str) -> list[str]:
     return [w for w in words if w not in _SONG_KINDS | {"the"}]
 
 
+def _without_note(name: str) -> str:
+    """``name`` less a final "(singer)"."""
+    return re.sub(r"\s*\([^()]*\)$", "", name)
+
+
 def _name_words(name: str) -> set[str]:
     """:func:`content_words` of an artist's name, initials in a row read as one word ("R.E.M.")."""
     return content_words(re.sub(r"(?<=\b\w)\.\s*(?=\w\b)", "", name))
@@ -120,9 +124,11 @@ def _name_words(name: str) -> set[str]:
 
 def _artist_words(artist: str) -> set[str]:
     """The words of the artist's own name: no "(singer)", no guest after a "feat."."""
-    guest = rf"(?<=\S)\s+[\[(]?(?:{_GUEST})\b\.?\s+(?=\S)"  # not in "Little Feat"
-    name = re.split(guest, artist, flags=re.I)[0]
-    return _name_words(re.sub(r"\s*\([^()]*\)$", "", name))
+    guest = rf"(?<=\S)\s+[\[(]?(?:{_GUEST})\b\.?\s+(?=[^\s&])"  # not in "Little Feat"
+    # the note may stand after the guest or before: "Little Feat (band)", "Ann (singer) feat. Bob"
+    name = _without_note(artist)
+    own = _without_note(re.split(guest, name, flags=re.I)[0])
+    return _name_words(own) or _name_words(name)
 
 
 def _without_artist_note(title: str, artist: str | None) -> str | None:
