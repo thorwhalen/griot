@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T07:46:01Z",
+  "built_at": "2026-12-29T20:55:05Z",
   "package": {
     "name": "griot",
-    "version": "0.0.7",
+    "version": "0.0.8",
     "display_name": "griot",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "72ea27e28f1040388784b5736cc1072df17bdc9d",
-    "short_commit": "72ea27e",
+    "commit": "35786a460c47915af900121d1c90f29b147f99ce",
+    "short_commit": "35786a4",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/griot",
-    "commit_url": "https://github.com/thorwhalen/griot/commit/72ea27e28f1040388784b5736cc1072df17bdc9d",
+    "commit_url": "https://github.com/thorwhalen/griot/commit/35786a460c47915af900121d1c90f29b147f99ce",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/griot",
-    "sha": "72ea27e28f1040388784b5736cc1072df17bdc9d",
+    "sha": "35786a460c47915af900121d1c90f29b147f99ce",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51538610919",
-    "run_url": "https://github.com/thorwhalen/griot/actions/runs/51538610919",
+    "run_id": "52611539265",
+    "run_url": "https://github.com/thorwhalen/griot/actions/runs/52611539265",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.32",
+    "epythet": "0.2.36",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.8",
+    "latest": "0.0.9",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/griot && cd griot\ngit checkout 72ea27e28f1040388784b5736cc1072df17bdc9d\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/griot && cd griot\ngit checkout 35786a460c47915af900121d1c90f29b147f99ce\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install griot` gives newer code than these docs describe."
+      "The documented version (0.0.8) is behind the latest release on PyPI (0.0.9): `pip install griot` gives newer code than these docs describe."
     ]
   }
 }
