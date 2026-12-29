@@ -7,7 +7,7 @@ import pytest
 import griot
 from griot.research import research
 from griot.research.genius import genius
-from griot.research.wikipedia import best_hit, split_topic
+from griot.research.wikipedia import best_hit, split_topic, wikipedia
 
 from .conftest import FakeHttp
 
@@ -395,3 +395,34 @@ def test_a_page_title_is_quoted_in_the_addresses(title, segment, page):
     assert _asked(http, WIKI_SUMMARY)[0][0] == WIKI_SUMMARY + segment
     assert d.sources[0].url == f"https://en.wikipedia.org/wiki/{page}"
     assert not d.missing
+
+
+def test_the_song_by_the_named_artist_wins_over_a_title_that_repeats_the_topic(
+    monkeypatch,
+):
+    monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
+    http = _genius_http(("Lantern by Ann Example", "Pupil"), ("Lantern", "Ann Example"))
+    d = research("Lantern by Ann Example", researchers=("genius",), http=http)
+    assert (d.subject, d.artist) == ("Lantern", "Ann Example")
+
+
+def test_genius_keeps_a_resolved_song_beside_one_named_like_the_topic(monkeypatch):
+    monkeypatch.setenv("GENIUS_ACCESS_TOKEN", "t0k")
+    http = _genius_http(("Lantern", "Ann Example"), ("Side by Side", "Bob Sample"))
+    prior = griot.Dossier(topic="t", subject="Lantern", artist="Ann Example")
+    assert genius("Side by Side", prior=prior, http=http).subject == "Lantern"
+
+
+def test_wikipedia_reads_the_whole_topic_when_a_page_is_named_by_it():
+    # with "the Old Stone Bridge" left as an artist, no title fits the work "Down"
+    http = wiki_http("Down", "Down by the Old Stone Bridge")
+    d = research("Down by the Old Stone Bridge", researchers=("wikipedia",), http=http)
+    assert d.subject == "Down by the Old Stone Bridge"
+
+
+def test_an_artist_known_before_the_song_is_kept():
+    http = wiki_http("Lantern", "Lantern (Ann Example song)")
+    prior = griot.Dossier(topic="Lantern", artist="Ann Example")
+    d = wikipedia("Lantern", prior=prior, http=http)
+    assert d.subject == "Lantern (Ann Example song)"
+    assert _asked(http, WIKI_API)[0][1]["srsearch"] == '"Lantern" Ann Example'

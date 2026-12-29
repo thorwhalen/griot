@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Iterable
 from urllib.parse import quote
 
 from ..dossier import Dossier, Fact, Source
@@ -81,26 +80,28 @@ def _bare(title: str) -> str:
     return " ".join(re.sub(r'["\u201c\u201d]', " ", _fold(title)).split())
 
 
-def named_by_whole_topic(hits: Iterable[dict], topic: str) -> list[dict]:
-    """The hits whose title, less a final "(film)", is all of ``topic``: its "by" is a word of the title.
+def is_whole_topic(title: str | None, topic: str) -> bool:
+    """Whether ``title``, less a final "(film)", is all of ``topic``: a "by" in it is a word of the title.
 
-    >>> named_by_whole_topic([{"title": "Stand"}, {"title": "Stand by Me (film)"}], "Stand by Me")
-    [{'title': 'Stand by Me (film)'}]
+    >>> is_whole_topic("Stand by Me (film)", "Stand by Me"), is_whole_topic("Stand", "Stand by Me")
+    (True, False)
     """
-    whole = _bare(topic)
-    return [
-        h
-        for h in hits
-        if whole
-        in (_bare(t := h.get("title") or ""), _bare(re.sub(r"\s*\([^()]*\)$", "", t)))
-    ]
+    title = title or ""
+    without_note = re.sub(r"\s*\([^()]*\)$", "", title)
+    return _bare(topic) in (_bare(title), _bare(without_note))
 
 
 def work_and_artist(topic: str, prior: Dossier) -> tuple[str, str | None]:
     """What an earlier researcher resolved, as it is; failing that, the topic split."""
     if prior.subject:
         return prior.subject, prior.artist
-    return split_topic(topic)
+    work, by = split_topic(topic)
+    return work, by or prior.artist
+
+
+def names_an_artist(topic: str, prior: Dossier) -> bool:
+    """Whether :func:`work_and_artist` took the artist from the topic, which may be wrong."""
+    return not prior.subject and split_topic(topic)[1] is not None
 
 
 def _title_words(title: str) -> list[str]:
@@ -206,9 +207,9 @@ def wikipedia(topic: str, *, prior: Dossier, http: Http) -> Dossier:
         return Dossier(
             topic=topic, missing=(f"wikipedia: no page found for {query!r}",)
         )
-    if artist and not prior.subject:
-        if named := named_by_whole_topic(results, topic):
-            work, artist, results = topic, None, named
+    if names_an_artist(topic, prior):
+        if named := [r for r in results if is_whole_topic(r["title"], topic)]:
+            work, artist, results = topic, prior.artist, named
     top = best_hit(results, work, artist=artist)
     if top is None:
         titles = ", ".join(r["title"] for r in results[:3])

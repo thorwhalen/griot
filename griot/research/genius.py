@@ -26,7 +26,7 @@ from songsrc import extract_lyrics
 
 from ..dossier import Annotation, Dossier, Source
 from . import Http, register_researcher
-from .wikipedia import content_words, named_by_whole_topic, work_and_artist
+from .wikipedia import content_words, is_whole_topic, names_an_artist, work_and_artist
 
 PUBLIC_API = "https://genius.com/api"
 OFFICIAL_API = "https://api.genius.com"
@@ -124,6 +124,17 @@ def _annotations(refs: list[dict[str, Any]]) -> list[Annotation]:
     return out[:MAX_ANNOTATIONS]
 
 
+def _is_song_by(stub: dict[str, Any], work: str, artist: str) -> bool:
+    """Whether a search result is ``work``, by an artist of that name."""
+    name = (stub.get("primary_artist") or {}).get("name") or ""
+    wanted = content_words(artist)
+    return (
+        is_whole_topic(stub.get("title"), work)
+        and bool(wanted)
+        and wanted <= content_words(name)
+    )
+
+
 @register_researcher("genius")
 def genius(topic: str, *, prior: Dossier, http: Http) -> Dossier:
     """Resolve ``topic`` to one song; bring its lyrics and annotations."""
@@ -131,8 +142,10 @@ def genius(topic: str, *, prior: Dossier, http: Http) -> Dossier:
     work, artist_hint = work_and_artist(topic, prior)
     query = f"{work} {artist_hint}" if artist_hint else work
     stubs = search_songs(http, query, token=token)
-    if artist_hint and not prior.subject:
-        if named := named_by_whole_topic(stubs, topic):
+    if names_an_artist(topic, prior):
+        if theirs := [s for s in stubs if _is_song_by(s, work, artist_hint)]:
+            stubs = theirs
+        elif named := [s for s in stubs if is_whole_topic(s.get("title"), topic)]:
             work, stubs = topic, named
     wanted = content_words(work)
     top = next((s for s in stubs if content_words(s.get("title") or "") & wanted), None)
