@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-29 20:55 UTC** from commit 35786a4 on branch main, for **griot 0.0.8** (from pyproject.toml).
+This documentation was built on **2026-12-29 21:00 UTC** from commit be07551 on branch main, for **griot 0.0.9** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.8) is behind the latest release on PyPI (0.0.9): `pip install griot` gives newer code than these docs describe.
+- The documented version (0.0.9) is behind the latest release on PyPI (0.0.10): `pip install griot` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 35786a460c47915af900121d1c90f29b147f99ce |
+| Commit              | be07551bfb11f45902b1eec7eb197ac069a5d783 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/griot                                                              |
-| Run          | 52611539265                                                                   |
+| Run          | 52612396749                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 35786a460c47915af900121d1c90f29b147f99ce (in the history of the built commit) |
+| Event commit | be07551bfb11f45902b1eec7eb197ac069a5d783 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.9, newer than the documented version (0.0.8).
+Latest release: 0.0.10, newer than the documented version (0.0.9).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/griot && cd griot
-git checkout 35786a460c47915af900121d1c90f29b147f99ce
+git checkout be07551bfb11f45902b1eec7eb197ac069a5d783
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
